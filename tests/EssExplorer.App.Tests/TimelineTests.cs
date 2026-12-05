@@ -32,20 +32,26 @@ public class TimelineTests
     public async Task A_paused_read_stops_and_starts_again_when_shown()
     {
         var reads = 0;
-        TimelineViewModel? timeline = null;
+        using var firstReadStarted = new ManualResetEventSlim();
+        using var finishFirstRead = new ManualResetEventSlim();
         TimelinePoint Read(string path, string title)
         {
             if (Interlocked.Increment(ref reads) == 1)
             {
-                timeline!.Pause(); // another character is shown while the first save is read
+                firstReadStarted.Set();
+                finishFirstRead.Wait(TimeSpan.FromSeconds(10)); // held until the test has paused, as the UI would
             }
 
             return Fake(path, title);
         }
 
-        timeline = new TimelineViewModel([("Save 1", "a"), ("Save 2", "b"), ("Save 3", "c")], Read);
+        var timeline = new TimelineViewModel([("Save 1", "a"), ("Save 2", "b"), ("Save 3", "c")], Read);
 
-        await timeline.EnsureLoadedAsync();
+        var loading = timeline.EnsureLoadedAsync();
+        Assert.True(firstReadStarted.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        timeline.Pause(); // another character is shown while the first save is read
+        finishFirstRead.Set();
+        await loading;
         Assert.Equal(1, reads); // stopped after the save being read
         Assert.Empty(timeline.Points);
         Assert.False(timeline.IsReady);
