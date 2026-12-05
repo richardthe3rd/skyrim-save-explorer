@@ -31,6 +31,10 @@ updates:
     commit-message:
       prefix: build
       include: scope
+    # Stay on the .NET 10 LTS SDK: no major-version bumps (11 is a short-term-support release).
+    ignore:
+      - dependency-name: dotnet-sdk
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
