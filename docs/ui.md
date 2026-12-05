@@ -128,7 +128,7 @@ From a review of whether the app looks like a modern native app (Richard, 5 Dec)
 ## Screenshots
 
 ```
-ESS_SAVES=/path/to/Saves ESS_SCREENSHOTS=/tmp/shots dotnet test tests/EssExplorer.App.Tests --filter "FullyQualifiedName~Window_renders"
+ESS_SAVES=/path/to/Saves ESS_SCREENSHOTS=/tmp/shots dotnet test --project tests/EssExplorer.App.Tests --filter-method "*Window_renders*"
 ```
 
 Writes each tab, each character's newest save, the character picker, and the dark theme.

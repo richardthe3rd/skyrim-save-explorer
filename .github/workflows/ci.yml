@@ -52,10 +52,10 @@ jobs:
       # Analysers and code style run in the build (warnings are errors); this checks layout.
       - run: dotnet format EssExplorer.slnx --verify-no-changes --no-restore
       - run: dotnet build EssExplorer.slnx -c Release --no-restore
-      - run: dotnet test EssExplorer.slnx -c Release --no-build
+      - run: dotnet test --solution EssExplorer.slnx -c Release --no-build
         if: matrix.os != 'ubuntu-latest'
       # Coverage is an indication of what the tests reach, not a target: nothing fails on it.
-      - run: dotnet test EssExplorer.slnx -c Release --no-build --collect "Code Coverage;Format=cobertura" --results-directory coverage
+      - run: dotnet test --solution EssExplorer.slnx -c Release --no-build --coverage --coverage-output-format cobertura --results-directory "$GITHUB_WORKSPACE/coverage"
         if: matrix.os == 'ubuntu-latest'
       - name: Coverage report
         if: matrix.os == 'ubuntu-latest'

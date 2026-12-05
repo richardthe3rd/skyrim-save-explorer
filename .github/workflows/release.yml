@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet test EssExplorer.slnx -c Release
+      - run: dotnet test --solution EssExplorer.slnx -c Release
       - name: Publish self-contained single file
         shell: pwsh
         run: |

@@ -33,7 +33,7 @@ the File menu; folder choices are kept in `%APPDATA%\SkyrimSaveExplorer\settings
 
 ```
 dotnet build EssExplorer.slnx
-dotnet test EssExplorer.slnx
+dotnet test --solution EssExplorer.slnx
 dotnet run --project src/EssExplorer.App
 ```
 
@@ -43,7 +43,7 @@ Code coverage, as an indication of what the tests reach (not a target; nothing f
 summary on each run's page and the HTML report in the `coverage-report` artifact; the badge is main's line coverage.
 
 ```
-dotnet test EssExplorer.slnx --collect "Code Coverage;Format=cobertura" --results-directory coverage
+dotnet test --solution EssExplorer.slnx --coverage --coverage-output-format cobertura --results-directory "$PWD/coverage"
 dotnet tool restore
 dotnet tool run reportgenerator "-reports:coverage/**/*.cobertura.xml" -targetdir:coverage/report -reporttypes:HtmlInline "-assemblyfilters:+EssExplorer;+EssExplorer.Core;+EssExplorer.Cli" "-filefilters:-*.g.cs"
 ```
@@ -51,7 +51,7 @@ dotnet tool run reportgenerator "-reports:coverage/**/*.cobertura.xml" -targetdi
 Screenshots of the app on any saves folder:
 
 ```
-ESS_SAVES=/path/to/Saves ESS_SCREENSHOTS=/tmp/shots dotnet test tests/EssExplorer.App.Tests --filter "FullyQualifiedName~Window_renders"
+ESS_SAVES=/path/to/Saves ESS_SCREENSHOTS=/tmp/shots dotnet test --project tests/EssExplorer.App.Tests --filter-method "*Window_renders*"
 ```
 
 ## Docs
