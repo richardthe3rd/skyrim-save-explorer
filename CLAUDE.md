@@ -7,7 +7,7 @@ first, and `docs/decisions.md` before changing anything it lists.
 
 ```
 dotnet build EssExplorer.slnx                  # warnings are errors
-dotnet test EssExplorer.slnx                   # Core tests + headless UI tests
+dotnet test --solution EssExplorer.slnx        # Core tests + headless UI tests
 dotnet format EssExplorer.slnx --verify-no-changes
 dotnet run --project src/EssExplorer.App
 dotnet run --project src/EssExplorer.Cli -- SAVE.ess --type all   # decoder JSON
