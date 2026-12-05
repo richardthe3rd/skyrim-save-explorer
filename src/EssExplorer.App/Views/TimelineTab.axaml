@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EssExplorer.App.ViewModels"
+             xmlns:views="using:EssExplorer.App.Views"
+             x:Class="EssExplorer.App.Views.TimelineTab"
+             x:DataType="vm:TimelineViewModel">
+  <DockPanel Margin="0,8">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <Border DockPanel.Dock="Left" Classes="info" Margin="0,0,6,0" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:TimelineViewModel.Help}"
+              AutomationProperties.Name="About the timeline" AutomationProperties.HelpText="{x:Static vm:TimelineViewModel.Help}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+      <TextBlock x:Name="TimelineStatus" Classes="muted" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+    </DockPanel>
+    <Grid ColumnDefinitions="220,16,*" IsVisible="{Binding IsReady}">
+      <DockPanel>
+        <TextBox DockPanel.Dock="Top" Text="{Binding Search}" PlaceholderText="Find a value" Margin="0,0,0,6"
+                 AutomationProperties.Name="Find a value to chart" />
+        <ListBox x:Name="SeriesPicker" Classes="table" ItemsSource="{Binding Options}" AutomationProperties.Name="Values to chart">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SeriesOption">
+              <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Name}" AutomationProperties.Name="{Binding Name}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+      <ScrollViewer Grid.Column="2">
+        <StackPanel>
+          <ItemsControl x:Name="TimelineCharts" ItemsSource="{Binding Charts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SeriesChart">
+                <StackPanel Margin="0,0,0,12">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="1" Classes="muted">
+                      <Run Text="latest" /> <Run Text="{Binding Latest}" />
+                    </TextBlock>
+                  </Grid>
+                  <views:LineChart Chart="{Binding}" Height="130" Margin="0,4,0,0" />
+                  <Expander Header="Values" Margin="0,2,0,0" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: every value'}">
+                    <ItemsControl ItemsSource="{Binding Points}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ChartPoint">
+                          <SelectableTextBlock Text="{Binding Text}" Margin="0,1" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Expander>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="h2" Text="Saves read" />
+          <Grid ColumnDefinitions="70,150,60,*,150" Margin="12,0,12,4">
+            <TextBlock Text="Hours" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="1" Text="Save" FontWeight="SemiBold" Margin="16,0,0,0" />
+            <TextBlock Grid.Column="2" Text="Level" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="3" Text="Location" FontWeight="SemiBold" Margin="16,0,0,0" />
+            <TextBlock Grid.Column="4" Text="In-game date" FontWeight="SemiBold" />
+          </Grid>
+          <ItemsControl x:Name="TimelineSaves" ItemsSource="{Binding Points}" Margin="12,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TimelinePoint">
+                <Grid ColumnDefinitions="70,150,60,*,150" Margin="0,2" ToolTip.Tip="{Binding SavedAt}">
+                  <TextBlock Text="{Binding HoursText}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Text="{Binding Level}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="3" Text="{Binding Location}" Margin="16,0,8,0" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="4" Text="{Binding GameDate}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

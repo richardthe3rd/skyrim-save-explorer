@@ -1,0 +1,33 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-all</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: missing XML doc on public members. Docs are written where they explain
+         the format; requiring one on every member adds noise. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- Publisher details. On Windows the SDK copies these into the exe's version resource, shown
+       in Explorer under Properties > Details: Company -> CompanyName, Product -> ProductName,
+       AssemblyTitle -> FileDescription, Copyright -> LegalCopyright, Description -> Comments.
+       This is not a signature: Windows still reports an unsigned exe as "Unknown publisher".
+       The release passes -p:Version from the git tag; local builds stay 1.0.0. -->
+  <PropertyGroup>
+    <Company>richardthe3rd</Company>
+    <Authors>richardthe3rd</Authors>
+    <Product>Skyrim Save Explorer</Product>
+    <Copyright>Copyright © 2026 richardthe3rd</Copyright>
+    <RepositoryUrl>https://github.com/richardthe3rd/skyrim-save-explorer</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+    <Description>Reads Skyrim SE/AE save files. Source: $(RepositoryUrl)</Description>
+  </PropertyGroup>
+</Project>

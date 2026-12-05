@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # git-cliff needs the history and tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet test EssExplorer.slnx -c Release
+      - name: Publish self-contained single file
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          dotnet publish src/EssExplorer.App/EssExplorer.App.csproj -c Release -r win-x64 `
+            --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none -p:Version=$version -o publish
+      - name: Release notes (git-cliff)
+        shell: pwsh
+        run: |
+          pip install --disable-pip-version-check git-cliff==2.14.2
+          # Commits since the previous tag; the first tag gets the whole history.
+          $tag = "${{ github.ref_name }}"
+          $prev = git describe --tags --abbrev=0 "$tag^" 2>$null
+          if ($LASTEXITCODE -eq 0 -and $prev) {
+            git-cliff "$prev..$tag" --tag $tag --strip all -o notes.md
+          } else {
+            git-cliff --tag $tag --strip all -o notes.md
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content notes.md
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # v0.x and suffixed tags (v1.0.0-rc.1) are published as pre-releases.
+          # Passed as --prerelease=true|false, not splatted: v0.1.0 failed with gh reading "-" as
+          # an asset path, most likely because the one-element array from the if expression was
+          # unwrapped to a string before splatting (inferred from the log, not reproduced).
+          $tag = "${{ github.ref_name }}"
+          $pre = ($tag -match '^v0\.' -or $tag.Contains('-')).ToString().ToLowerInvariant()
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            # A release made by hand in the GitHub UI creates the tag first: attach the exe,
+            # set the pre-release flag, and fill in notes only if the release has none.
+            gh release upload $tag publish/SkyrimSaveExplorer.exe --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $body = gh release view $tag --json body -q .body
+            if ([string]::IsNullOrWhiteSpace($body)) {
+              gh release edit $tag "--prerelease=$pre" --notes-file notes.md
+            } else {
+              gh release edit $tag "--prerelease=$pre"
+            }
+          } else {
+            gh release create $tag publish/SkyrimSaveExplorer.exe --title $tag --notes-file notes.md "--prerelease=$pre"
+          }
+          exit $LASTEXITCODE

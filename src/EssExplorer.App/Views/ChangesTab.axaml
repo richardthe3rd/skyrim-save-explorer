@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EssExplorer.App.ViewModels"
+             x:Class="EssExplorer.App.Views.ChangesTab"
+             x:DataType="vm:ChangesViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Margin" Value="0,0,12,12" />
+      <Setter Property="Width" Value="320" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer>
+    <StackPanel Margin="0,8">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock x:Name="ChangesHeading" Classes="h2" Text="{Binding Heading}" Margin="0" />
+        <Border Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:ChangesViewModel.Help}"
+                AutomationProperties.Name="About changes" AutomationProperties.HelpText="{x:Static vm:ChangesViewModel.Help}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+      </StackPanel>
+      <TextBlock x:Name="ChangesNote" Classes="muted" Text="{Binding Note}" TextWrapping="Wrap" Margin="0,4,0,12" />
+      <ItemsControl x:Name="ChangeBlocks" ItemsSource="{Binding Blocks}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ChangeBlock">
+            <Border Classes="card">
+              <StackPanel>
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <TextBlock Text="{Binding EmptyText}" Classes="muted" IsVisible="{Binding !HasRows}" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding Title}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ChangeRow">
+                      <!-- The value is capped and wraps, so a long one (several learned effects) leaves the label room. -->
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" ToolTip.Tip="{Binding Label}"
+                                   MinWidth="90" />
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" MaxWidth="180" TextWrapping="Wrap"
+                                   TextAlignment="Right" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

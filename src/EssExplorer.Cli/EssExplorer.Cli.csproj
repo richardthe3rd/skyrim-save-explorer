@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>essdecode</AssemblyName>
+    <AssemblyTitle>Skyrim Save Explorer save decoder</AssemblyTitle>
+    <RootNamespace>EssExplorer.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EssExplorer.Core\EssExplorer.Core.csproj" />
+  </ItemGroup>
+</Project>

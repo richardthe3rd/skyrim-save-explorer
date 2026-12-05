@@ -1,0 +1,250 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EssExplorer.App.ViewModels"
+             xmlns:views="using:EssExplorer.App.Views"
+             x:Class="EssExplorer.App.Views.SaveDetailsView"
+             x:DataType="vm:SaveDetailsViewModel">
+  <DockPanel>
+    <!-- No heading: the character button and the save strip above already say whose save this is. -->
+    <StackPanel DockPanel.Dock="Top" IsVisible="{Binding HasPlayerStateError}" Margin="0,0,0,8">
+      <Border x:Name="PlayerStateBanner" Classes="error">
+        <TextBlock TextWrapping="Wrap">
+          <Run Text="Perks, spells, skills and attributes could not be read from this save, so they are not shown. The decoder said:" />
+          <Run Text="{Binding PlayerStateError}" />
+        </TextBlock>
+      </Border>
+    </StackPanel>
+    <TabControl x:Name="Tabs" Classes="nav" TabStripPlacement="Left">
+      <TabItem Header="Character" Tag="{StaticResource NavCharacterIcon}" AutomationProperties.Name="Character">
+        <ScrollViewer>
+          <!-- Capped so the meters stay readable in a wide window. -->
+          <Grid x:Name="CharacterGrid" Margin="0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="5*" MaxWidth="620" />
+              <ColumnDefinition Width="24" />
+              <ColumnDefinition Width="4*" MaxWidth="520" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+              <ItemsControl ItemsSource="{Binding Facts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LabelValue">
+                    <Grid ColumnDefinitions="150,*" Margin="0,2">
+                      <TextBlock Text="{Binding Label}" Classes="muted" />
+                      <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel x:Name="AttributesSection" IsVisible="{Binding HasAttributes}">
+                <TextBlock Classes="h2" Text="Attributes" />
+                <ItemsControl ItemsSource="{Binding Attributes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:Meter">
+                      <Grid ColumnDefinitions="110,*,100" Margin="0,3">
+                        <TextBlock Text="{Binding Name}" />
+                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="{Binding Maximum}" Value="{Binding Current}" Height="10" MinWidth="0" Margin="0,0,8,0"
+                                     Classes.health="{Binding IsHealth}" Classes.magicka="{Binding IsMagicka}" Classes.stamina="{Binding IsStamina}"
+                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Text}" />
+                        <TextBlock Grid.Column="2" Text="{Binding Text}" HorizontalAlignment="Right" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <Grid ColumnDefinitions="110,*,100" Margin="0,3">
+                <TextBlock Text="Experience" />
+                <ProgressBar Grid.Column="1" Classes="neutral" Minimum="0" Maximum="{Binding Experience.Maximum}" Value="{Binding Experience.Current}" Height="10" MinWidth="0" Margin="0,0,8,0"
+                             AutomationProperties.Name="Experience" AutomationProperties.HelpText="{Binding Experience.Text}" />
+                <TextBlock Grid.Column="2" Text="{Binding Experience.Text}" HorizontalAlignment="Right" />
+              </Grid>
+              <StackPanel x:Name="SkillsSection" IsVisible="{Binding HasSkills}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="h2" Text="Skills" />
+                  <Border Classes="info" ToolTip.Tip="{x:Static vm:SaveDetailsViewModel.SkillsHelp}" AutomationProperties.Name="About skills"
+                          AutomationProperties.HelpText="{x:Static vm:SaveDetailsViewModel.SkillsHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Skills}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SkillRow">
+                      <Grid ColumnDefinitions="110,*,100" Margin="0,3">
+                        <TextBlock Text="{Binding Name}" />
+                        <ProgressBar Grid.Column="1" Classes="neutral" Minimum="0" Maximum="100" Value="{Binding Base}" Height="10" MinWidth="0" Margin="0,0,8,0"
+                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Text}" />
+                        <TextBlock Grid.Column="2" Text="{Binding Text}" HorizontalAlignment="Right" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <StackPanel x:Name="PerksSection" IsVisible="{Binding Perks.HasAny}">
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
+                  <TextBlock Classes="h2" Text="Perks" Margin="0" />
+                  <Border Classes="info" ToolTip.Tip="{x:Static vm:SaveDetailsViewModel.PerksHelp}" AutomationProperties.Name="About perks"
+                          AutomationProperties.HelpText="{x:Static vm:SaveDetailsViewModel.PerksHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+                </StackPanel>
+                <ContentControl Content="{Binding Perks}" ContentTemplate="{StaticResource ChipGroupTemplate}" />
+              </StackPanel>
+              <StackPanel x:Name="SpellsSection" IsVisible="{Binding Spells.HasAny}">
+                <TextBlock Classes="h2" Text="Spells added" />
+                <ContentControl Content="{Binding Spells}" ContentTemplate="{StaticResource ChipGroupTemplate}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding Favourites.HasAny}">
+                <TextBlock Classes="h2" Text="Favourites" />
+                <ContentControl Content="{Binding Favourites}" ContentTemplate="{StaticResource ChipGroupTemplate}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Changes" Tag="{StaticResource NavChangesIcon}" AutomationProperties.Name="Changes">
+        <views:ChangesTab DataContext="{Binding Changes}" />
+      </TabItem>
+      <TabItem Header="Timeline" Tag="{StaticResource NavTimelineIcon}" AutomationProperties.Name="Timeline">
+        <views:TimelineTab DataContext="{Binding Timeline}" />
+      </TabItem>
+      <TabItem Header="Inventory" Tag="{StaticResource NavInventoryIcon}" AutomationProperties.Name="Inventory">
+        <DockPanel Margin="0,8">
+          <!-- A WrapPanel, not a horizontal StackPanel: in a narrow pane the note moves to the next
+               line instead of running off the right edge. -->
+          <WrapPanel DockPanel.Dock="Top" Classes="toolbar">
+            <ComboBox ItemsSource="{Binding Owners}" SelectedItem="{Binding SelectedOwner}" MinWidth="160" AutomationProperties.Name="Whose inventory">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:Owner"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBox x:Name="InventorySearchBox" Text="{Binding InventorySearch}" PlaceholderText="Search items or form IDs" Width="280"
+                     AutomationProperties.Name="Search items" />
+            <Border Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:SaveDetailsViewModel.InventoryHelp}"
+                    AutomationProperties.Name="About the inventory" AutomationProperties.HelpText="{x:Static vm:SaveDetailsViewModel.InventoryHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+            <TextBlock x:Name="InventoryNoteText" Classes="muted" Text="{Binding InventoryNote}" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+          </WrapPanel>
+          <!-- Click a header to sort by it; again to reverse; a third time for the table's own order. -->
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,70,70,80,160,100" Margin="12,10,12,4">
+            <ContentControl Content="{Binding InventoryItemColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" Margin="16,0,0,0" />
+            <ContentControl Grid.Column="1" Content="{Binding InventoryCountColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}"
+                            HorizontalAlignment="Right" />
+            <ContentControl Grid.Column="2" Content="{Binding InventoryWeightColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}"
+                            HorizontalAlignment="Right" ToolTip.Tip="Each item's weight, from the game's files" />
+            <ContentControl Grid.Column="3" Content="{Binding InventoryValueColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}"
+                            HorizontalAlignment="Right"
+                            ToolTip.Tip="Each item's base value, from the game's files. Enchanted items and filled soul gems are worth more in the game." />
+            <ContentControl Grid.Column="4" Content="{Binding InventoryOwnerColumn}" Margin="12,0,0,0" ContentTemplate="{StaticResource SortHeaderTemplate}"
+                            ToolTip.Tip="Who the item still belongs to: the game's mark for stolen goods" />
+            <ContentControl Grid.Column="5" Content="{Binding InventoryFormIdColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
+          </Grid>
+          <ListBox x:Name="InventoryList" Classes="table" ItemsSource="{Binding InventoryView}" AutomationProperties.Name="Inventory">
+            <ListBox.DataTemplates>
+              <DataTemplate x:DataType="vm:InventoryGroupRow">
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,2" AutomationProperties.Name="{Binding Title}">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Note}" Classes="muted" FontSize="12" VerticalAlignment="Bottom" />
+                </StackPanel>
+              </DataTemplate>
+              <DataTemplate x:DataType="vm:InventoryRow">
+                <Grid ColumnDefinitions="16,*,70,70,80,160,100">
+                  <!-- Worn: a dot in the accent colour before the name, as the game marks equipped items. -->
+                  <Ellipse Width="6" Height="6" Fill="{DynamicResource SystemControlHighlightAccentBrush}" IsVisible="{Binding Worn}"
+                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0"
+                           ToolTip.Tip="Worn" AutomationProperties.Name="Worn" />
+                  <TextBlock Grid.Column="1" Text="{Binding Item}" TextTrimming="CharacterEllipsis" Classes.id="{Binding Unnamed}" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="2" Text="{Binding Count}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="3" Text="{Binding WeightText}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="4" Text="{Binding ValueText}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="5" Text="{Binding Owner}" TextTrimming="CharacterEllipsis" Classes.id="{Binding OwnerUnnamed}" Margin="12,0,0,0" />
+                  <TextBlock Grid.Column="6" Text="{Binding FormId}" Classes="id" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.DataTemplates>
+          </ListBox>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Quests" Tag="{StaticResource NavQuestsIcon}" AutomationProperties.Name="Quests">
+        <DockPanel Margin="0,8">
+          <WrapPanel DockPanel.Dock="Top" Classes="toolbar">
+            <TextBox Text="{Binding QuestSearch}" PlaceholderText="Search quests" Width="280" AutomationProperties.Name="Search quests" />
+            <ComboBox ItemsSource="{x:Static vm:SaveDetailsViewModel.QuestFilters}" SelectedItem="{Binding QuestFilter}" MinWidth="260"
+                      AutomationProperties.Name="Which quests" />
+            <Border Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:SaveDetailsViewModel.QuestHelp}"
+                    AutomationProperties.Name="About quests" AutomationProperties.HelpText="{x:Static vm:SaveDetailsViewModel.QuestHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+            <TextBlock x:Name="QuestNoteText" Classes="muted" Text="{Binding QuestNote}" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+          </WrapPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,100,120,130,100" Margin="12,10,12,4">
+            <TextBlock Text="Quest" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="State" FontWeight="SemiBold" ToolTip.Tip="Running or completed, read from the quest's flags (inferred)" />
+            <TextBlock x:Name="FurthestStageHeader" Grid.Column="2" Text="Furthest stage" FontWeight="SemiBold" HorizontalAlignment="Right"
+                       ToolTip.Tip="The highest stage number marked done. Stage numbers are the quest's internal ones." />
+            <TextBlock Grid.Column="3" Text="Stages done" FontWeight="SemiBold" HorizontalAlignment="Right"
+                       ToolTip.Tip="Stages marked done, out of the stages the save records for this quest" />
+            <TextBlock Grid.Column="4" Text="Form ID" FontWeight="SemiBold" Margin="12,0,0,0" />
+          </Grid>
+          <ListBox x:Name="QuestList" Classes="table" ItemsSource="{Binding Quests}" AutomationProperties.Name="Quests">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:QuestRow">
+                <Grid ColumnDefinitions="*,100,120,130,100">
+                  <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" Text="{Binding Objectives}" IsVisible="{Binding HasObjectives}" TextWrapping="Wrap"
+                               Margin="12,2,0,0" ToolTip.Tip="Objectives the save records, with their state (inferred)" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding State}" />
+                  <TextBlock Grid.Column="2" Text="{Binding HighestStage}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="3" Text="{Binding StagesDone}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="4" Text="{Binding FormId}" Classes="id" Margin="12,0,0,0" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Alchemy" Tag="{StaticResource NavAlchemyIcon}" AutomationProperties.Name="Alchemy">
+        <views:AlchemyTab DataContext="{Binding Alchemy}" />
+      </TabItem>
+      <TabItem Header="Books" Tag="{StaticResource NavBooksIcon}" AutomationProperties.Name="Books">
+        <views:BooksTab DataContext="{Binding Books}" />
+      </TabItem>
+      <TabItem Header="World" Tag="{StaticResource NavWorldIcon}" AutomationProperties.Name="World">
+        <views:WorldTab DataContext="{Binding World}" />
+      </TabItem>
+      <TabItem Header="Map" Tag="{StaticResource NavMapIcon}" AutomationProperties.Name="Map">
+        <views:MapTab DataContext="{Binding Map}" />
+      </TabItem>
+      <TabItem Header="Stats" Tag="{StaticResource NavStatsIcon}" AutomationProperties.Name="Stats">
+        <DockPanel Margin="0,8">
+          <TextBox DockPanel.Dock="Top" Text="{Binding StatSearch}" PlaceholderText="Search statistics" Width="280" HorizontalAlignment="Left"
+                   AutomationProperties.Name="Search statistics" />
+          <!-- The game's categories side by side, so the tab uses the width instead of one long column. -->
+          <ScrollViewer Margin="0,8,0,0" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Stats}" AutomationProperties.Name="Statistics">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" ItemSpacing="24" LineSpacing="16" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:StatGroup">
+                  <StackPanel Width="340" AutomationProperties.Name="{Binding Title}">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="12,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LabelValue">
+                          <Grid ColumnDefinitions="*,90" Margin="12,3">
+                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Value}" HorizontalAlignment="Right" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

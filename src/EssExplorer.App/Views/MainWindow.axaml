@@ -1,0 +1,170 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EssExplorer.App.ViewModels"
+        xmlns:v="using:EssExplorer.App.Views"
+        x:Class="EssExplorer.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding WindowTitle}"
+        Width="1400" Height="860" MinWidth="900" MinHeight="560"
+        Background="{DynamicResource WindowSurfaceBrush}">
+  <!-- A native menu: in the system menu bar on macOS, drawn in the window by NativeMenuBar elsewhere.
+       Shortcuts are handled in OnKeyDown, so Gesture here only labels them. -->
+  <NativeMenu.Menu>
+    <NativeMenu>
+      <NativeMenuItem Header="_File">
+        <NativeMenu>
+          <NativeMenuItem Header="_Open save file…" Gesture="Ctrl+O" Click="OpenSaveFile" />
+          <NativeMenuItem Header="_Refresh" Gesture="F5" Command="{Binding RefreshCommand}" />
+          <NativeMenuItem Header="Show save in _folder" IsEnabled="{Binding HasDetails}" Click="ShowShownSaveInFolder" />
+          <NativeMenuItemSeparator />
+          <NativeMenuItem Header="Choose _saves folder…" Click="ChooseSavesFolder" />
+          <NativeMenuItem Header="Choose _game Data folder…" Click="ChooseDataFolder" />
+          <NativeMenuItemSeparator />
+          <NativeMenuItem Header="E_xit" Click="Exit" />
+        </NativeMenu>
+      </NativeMenuItem>
+      <NativeMenuItem Header="_View">
+        <NativeMenu>
+          <NativeMenuItem Header="_Theme">
+            <NativeMenu>
+              <NativeMenuItem Header="_System" ToggleType="Radio" IsChecked="{Binding IsSystemTheme, Mode=OneWay}" Command="{Binding SetThemeCommand}" CommandParameter="System" />
+              <NativeMenuItem Header="_Light" ToggleType="Radio" IsChecked="{Binding IsLightTheme, Mode=OneWay}" Command="{Binding SetThemeCommand}" CommandParameter="Light" />
+              <NativeMenuItem Header="_Dark" ToggleType="Radio" IsChecked="{Binding IsDarkTheme, Mode=OneWay}" Command="{Binding SetThemeCommand}" CommandParameter="Dark" />
+            </NativeMenu>
+          </NativeMenuItem>
+        </NativeMenu>
+      </NativeMenuItem>
+    </NativeMenu>
+  </NativeMenu.Menu>
+  <DockPanel>
+    <NativeMenuBar x:Name="MenuBar" DockPanel.Dock="Top" />
+    <Border DockPanel.Dock="Bottom" Padding="10,4">
+      <DockPanel>
+        <ToggleButton x:Name="DiagnosticsButton" DockPanel.Dock="Right" Margin="12,0,0,0" Padding="8,1" Content="Diagnostics"
+                      IsChecked="{Binding IsDiagnosticsOpen}"
+                      AutomationProperties.Name="Diagnostics" ToolTip.Tip="Show what the app found and could not read, as a report to copy" />
+        <HyperlinkButton x:Name="ChooseDataLink" DockPanel.Dock="Right" Padding="8,0" Content="Choose game Data folder…"
+                         IsVisible="{Binding DataFolderMissing}" Click="ChooseDataFolderLink" />
+        <TextBlock x:Name="NamesStatusText" DockPanel.Dock="Right" Margin="12,0,0,0" Classes="muted" VerticalAlignment="Center" Focusable="True"
+                   Text="{Binding NamesStatus}" IsVisible="{Binding HasNamesStatus}"
+                   ToolTip.Tip="{Binding NamesProblems}" AutomationProperties.HelpText="{Binding NamesProblems}" />
+        <TextBlock x:Name="StatusText" Text="{Binding Status}" Classes="muted" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+    <!-- Diagnostics: opens above the status bar; plain text so it can be copied into a bug report or a chat. -->
+    <Border x:Name="DiagnosticsPanel" DockPanel.Dock="Bottom" Padding="10,6" BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" IsVisible="{Binding IsDiagnosticsOpen}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+            <Button x:Name="CopyDiagnosticsButton" Content="Copy report" Click="CopyDiagnostics"
+                    AutomationProperties.Name="Copy the diagnostics report" />
+            <Button Content="Refresh" Command="{Binding RefreshDiagnosticsCommand}" AutomationProperties.Name="Refresh the diagnostics report" />
+            <Button Content="Close" Command="{Binding ToggleDiagnosticsCommand}" AutomationProperties.Name="Close diagnostics" />
+          </StackPanel>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Diagnostics" FontWeight="SemiBold" />
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       Text="Folders, plugins and names for the shown save, and problems since the app started. Your home folder is shown as ~; no player or save file names are included." />
+          </StackPanel>
+        </DockPanel>
+        <TextBox x:Name="DiagnosticsBox" Text="{Binding DiagnosticsText}" IsReadOnly="True" Height="300" TextWrapping="NoWrap"
+                 FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace" FontSize="12"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 AutomationProperties.Name="Diagnostics report" />
+      </DockPanel>
+    </Border>
+    <!-- The character and its saves: one button and a strip, oldest save on the left, so the details get the window. -->
+    <Border x:Name="SaveBar" DockPanel.Dock="Top" Padding="12,6" BorderThickness="0,0,0,1"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+      <DockPanel>
+        <Button x:Name="CharacterButton" DockPanel.Dock="Left" Margin="0,0,12,0" Padding="6,4" VerticalAlignment="Stretch"
+                IsEnabled="{Binding Characters.Count}"
+                AutomationProperties.Name="Choose another character" ToolTip.Tip="Choose another character">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <ListBox x:Name="CharacterList" AutomationProperties.Name="Characters" ItemsSource="{Binding Characters}"
+                       SelectedItem="{Binding SelectedCharacter}" SelectionChanged="CharacterPicked" Width="320" MaxHeight="520">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CharacterViewModel">
+                    <Grid ColumnDefinitions="96,*">
+                      <Image Source="{Binding Thumbnail}" Width="88" Height="53" Stretch="UniformToFill" HorizontalAlignment="Left" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Subtitle}" Classes="muted" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Flyout>
+          </Button.Flyout>
+          <Grid ColumnDefinitions="Auto,*,Auto" MinWidth="200">
+            <Image Source="{Binding SelectedCharacter.Thumbnail, FallbackValue={x:Null}}" Width="64" Height="38" Stretch="UniformToFill"
+                   Margin="0,0,8,0" IsVisible="{Binding SelectedCharacter, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock x:Name="CharacterName" Text="{Binding CharacterButtonText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="200" />
+              <TextBlock Text="{Binding SelectedCharacter.Subtitle, FallbackValue={x:Null}}" Classes="muted" FontSize="12"
+                         IsVisible="{Binding SelectedCharacter, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+            <PathIcon Grid.Column="2" Data="{StaticResource ChevronDownIcon}" Width="12" Height="12" Margin="8,0,0,0" VerticalAlignment="Center" />
+          </Grid>
+        </Button>
+        <Button x:Name="OlderButton" DockPanel.Dock="Left" Classes="subtle" Padding="8" VerticalAlignment="Center"
+                Command="{Binding OlderSaveCommand}" HotKey="Alt+Left"
+                AutomationProperties.Name="Older save" ToolTip.Tip="Older save (Alt+Left)">
+          <PathIcon Data="{StaticResource ChevronLeftIcon}" />
+        </Button>
+        <Button x:Name="NewerButton" DockPanel.Dock="Right" Classes="subtle" Padding="8" VerticalAlignment="Center"
+                Command="{Binding NewerSaveCommand}" HotKey="Alt+Right"
+                AutomationProperties.Name="Newer save" ToolTip.Tip="Newer save (Alt+Right)">
+          <PathIcon Data="{StaticResource ChevronRightIcon}" />
+        </Button>
+        <ListBox x:Name="SaveList" Classes="strip" Margin="4,0" Padding="0,0,0,8" AutomationProperties.Name="Saves, oldest first"
+                 ItemsSource="{Binding SelectedCharacter.History, FallbackValue={x:Null}}" SelectedItem="{Binding SelectedSave}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SaveViewModel">
+              <Grid ColumnDefinitions="Auto,*" Width="236" AutomationProperties.Name="{Binding Title}" Background="Transparent">
+                <Grid.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Show in folder" Click="ShowSaveInFolder" />
+                  </ContextMenu>
+                </Grid.ContextMenu>
+                <ToolTip.Tip>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Subtitle}" />
+                    <TextBlock Text="{Binding SavedAt}" />
+                    <TextBlock Text="{Binding Played}" />
+                    <TextBlock Text="{Binding Path}" Classes="muted" />
+                  </StackPanel>
+                </ToolTip.Tip>
+                <Image Source="{Binding Thumbnail}" Width="72" Height="43" Stretch="UniformToFill" Margin="0,0,8,0" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding SavedAt}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+    <Panel Margin="16,8,16,8">
+      <TextBlock Text="{Binding Placeholder}" IsVisible="{Binding ShowPlaceholder}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" />
+      <StackPanel IsVisible="{Binding IsLoading}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+        <ProgressBar IsIndeterminate="True" Width="200" />
+        <TextBlock Text="Decoding save…" HorizontalAlignment="Center" Classes="muted" />
+      </StackPanel>
+      <Border x:Name="ErrorBox" Classes="error" IsVisible="{Binding DetailsError, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Top">
+        <TextBlock Text="{Binding DetailsError}" TextWrapping="Wrap" />
+      </Border>
+      <v:SaveDetailsView x:Name="DetailsView" DataContext="{Binding Details}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </Panel>
+  </DockPanel>
+</Window>

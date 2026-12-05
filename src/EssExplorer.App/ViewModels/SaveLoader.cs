@@ -1,0 +1,131 @@
+using EssExplorer.App.Services;
+using EssExplorer.Core.Decoding;
+using EssExplorer.Core.Explorer;
+using EssExplorer.Core.GameData;
+
+namespace EssExplorer.App.ViewModels;
+
+/// <summary>A save read for showing: its explorer record and what its load order's plugins supply.</summary>
+public sealed record LoadedSave(
+    ExplorerRecord Record,
+    IReadOnlyList<string> Plugins,
+    IReadOnlyList<string> LightPlugins,
+    IFormNames Names,
+    IQuestObjectives? Objectives,
+    IMapMarkers? Markers,
+    PluginFormNames? Game);
+
+/// <summary>
+/// Reads saves for the main screen: explorer records, the names for each load order, and Timeline
+/// values. It owns every cache that depends on the Data folder, so <see cref="ForgetNames"/> is the one
+/// place a folder change has to reach. Reading runs on <c>Task.Run</c>; the caches take a lock where a
+/// worker writes them.
+/// </summary>
+public sealed class SaveLoader
+{
+    private readonly GameNames names;
+    private readonly RecordCache<ExplorerRecord> records = new(8);
+    private readonly Dictionary<string, TimelineViewModel> timelines = new(StringComparer.Ordinal);
+    private readonly Lock pointsGate = new();
+    private readonly Dictionary<string, (long Length, DateTime Written, TimelinePoint Point)> points = new(StringComparer.Ordinal);
+
+    /// <param name="dataFolder">The game's Data folder now, or null; asked each time names are read.</param>
+    public SaveLoader(Func<string?> dataFolder) => names = new GameNames(dataFolder);
+
+    /// <summary>The language of the strings files read.</summary>
+    public string Language => names.Language;
+
+    /// <summary>Read a save and its load order's names, objectives and map markers, on a worker.</summary>
+    public async Task<LoadedSave> LoadAsync(string path)
+    {
+        var record = await Task.Run(() => Read(path));
+        var (plugins, light) = (record.Plugins, record.Light);
+        // Read on a worker as for the record; already cached when the record was built here.
+        return await Task.Run(() => new LoadedSave(
+            record, plugins, light, names.For(plugins, light), names.Objectives(plugins, light), names.Markers(plugins, light), names.Game(plugins, light)));
+    }
+
+    /// <summary>Read a save's explorer record on a worker (for example the previous save, for Changes).</summary>
+    public Task<ExplorerRecord> ReadAsync(string path) => Task.Run(() => Read(path));
+
+    /// <summary>One Timeline per character, kept until <see cref="ForgetSaves"/> so its saves are read once.</summary>
+    public TimelineViewModel TimelineFor(CharacterViewModel? character)
+    {
+        if (character is null)
+        {
+            return new TimelineViewModel([], ReadPoint);
+        }
+
+        if (!timelines.TryGetValue(character.Key, out var timeline))
+        {
+            timeline = new TimelineViewModel([.. character.Saves.Reverse().Select(s => (s.Title, s.Path))], ReadPoint);
+            timelines[character.Key] = timeline;
+        }
+
+        return timeline;
+    }
+
+    /// <summary>The saves folder may have changed: make each character's Timeline again when next asked.</summary>
+    public void ForgetSaves()
+    {
+        foreach (var timeline in timelines.Values)
+        {
+            timeline.Pause(); // dropped: its reads are no longer wanted
+        }
+
+        timelines.Clear();
+    }
+
+    /// <summary>Stop reading every Timeline except <paramref name="shown"/>; each picks up where it stopped when shown again.</summary>
+    public void PauseTimelinesExcept(TimelineViewModel? shown)
+    {
+        foreach (var timeline in timelines.Values.Where(t => !ReferenceEquals(t, shown)))
+        {
+            timeline.Pause();
+        }
+    }
+
+    /// <summary>
+    /// The Data folder changed: forget names and every record named with them, so saves read from now
+    /// on are named from the current folder. Timeline values are kept: they use no plugin names.
+    /// </summary>
+    public void ForgetNames()
+    {
+        names.Clear();
+        records.Clear();
+    }
+
+    private ExplorerRecord Read(string path) => records.GetOrAdd(path, Build);
+
+    /// <summary>The explorer record, named from the game's plugins when the Data folder is known.</summary>
+    private ExplorerRecord Build(string path)
+    {
+        var save = SaveFileReader.ReadSave(path);
+        return new ExplorerData(names.For(save.Plugins, save.LightPlugins), names.IngredientEffects(save.Plugins, save.LightPlugins)).Read(save);
+    }
+
+    /// <summary>
+    /// A save's Timeline values, kept while the file's size and write time are unchanged. Read without
+    /// quests, map markers or followers and without names: the Timeline uses none of them, and
+    /// leaving them out makes a read three to four times faster (Save 7: about 50 ms, not 170).
+    /// </summary>
+    private TimelinePoint ReadPoint(string path, string title)
+    {
+        var info = new FileInfo(path);
+        lock (pointsGate)
+        {
+            if (points.TryGetValue(path, out var known) && known.Length == info.Length && known.Written == info.LastWriteTimeUtc)
+            {
+                return known.Point with { Title = title };
+            }
+        }
+
+        var point = TimelinePoint.From(new ExplorerData().Read(SaveFileReader.ReadSave(path), ExplorerSections.None), title);
+        lock (pointsGate)
+        {
+            points[path] = (info.Length, info.LastWriteTimeUtc, point);
+        }
+
+        return point;
+    }
+}

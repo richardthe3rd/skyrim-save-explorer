@@ -1,0 +1,288 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EssExplorer.App.ViewModels"
+             x:Class="EssExplorer.App.App"
+             RequestedThemeVariant="Default">
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <!-- Muted text on a selected row loses contrast against the accent colour (4.4:1 in Dark). -->
+    <Style Selector="ListBoxItem:selected TextBlock.muted">
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+    <Style Selector="TextBlock.h1">
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.h2">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,12,0,6" />
+    </Style>
+    <Style Selector="TextBlock.id">
+      <Setter Property="FontFamily" Value="Consolas, Menlo, monospace" />
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+    </Style>
+    <Style Selector="Border.chip.unnamed">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.error">
+      <Setter Property="Background" Value="#33D13438" />
+      <Setter Property="BorderBrush" Value="#D13438" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style Selector="Border.chip:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <!-- An info icon with a tooltip: explanations that would otherwise push content down. Muted until hovered. -->
+    <Style Selector="Border.info">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Focusable" Value="True" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+    <Style Selector="Border.info:pointerover, Border.info:focus-visible">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.info > PathIcon">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+    </Style>
+    <Style Selector="Border.info:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <!-- Named entries in a list (perks, spells, locations...): plain text in columns, not pills. -->
+    <Style Selector="Border.entry">
+      <Setter Property="Padding" Value="0,3" />
+      <Setter Property="Margin" Value="0,0,16,0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.entry:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <!-- A form ID without a name: monospace and muted, so it reads as an ID, not a name. -->
+    <Style Selector="Border.entry.unnamed > TextBlock">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace" />
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <!-- "N without a name": a disclosure link with a chevron, lighter than an expander box. -->
+    <Style Selector="ToggleButton.disclosure">
+      <Setter Property="Padding" Value="0,4" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ToggleButton.disclosure /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumHighBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.disclosure PathIcon">
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+      <Setter Property="RenderTransform" Value="rotate(0deg)" />
+    </Style>
+    <Style Selector="ToggleButton.disclosure:checked PathIcon">
+      <Setter Property="RenderTransform" Value="rotate(90deg)" />
+    </Style>
+    <!-- Search boxes, pickers and notes above a table; they wrap in a narrow pane. -->
+    <Style Selector="WrapPanel.toolbar > :is(Control)">
+      <Setter Property="Margin" Value="0,2,8,2" />
+    </Style>
+    <!-- The save's sections: a navigation pane on the left, icon and name, as in Windows Settings. The icon
+         geometry is the TabItem's Tag. -->
+    <Style Selector="TabControl.nav">
+      <Setter Property="Padding" Value="16,0,0,0" />
+    </Style>
+    <Style Selector="TabControl.nav TabItem">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="14,0,16,0" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="MinWidth" Value="180" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                  MinHeight="{TemplateBinding MinHeight}">
+            <Panel>
+              <Border Name="PART_SelectedPipe" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
+                      VerticalAlignment="Center" Background="{DynamicResource SystemControlHighlightAccentBrush}" IsVisible="False" />
+              <ContentPresenter Name="PART_ContentPresenter" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                Foreground="{TemplateBinding Foreground}" />
+            </Panel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Setter Property="HeaderTemplate">
+        <DataTemplate x:DataType="x:String">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Path Width="20" Height="20" Stretch="None" VerticalAlignment="Center"
+                  Data="{ReflectionBinding $parent[TabItem].Tag}" Fill="{ReflectionBinding $parent[TabItem].Foreground}" />
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+          </StackPanel>
+        </DataTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TabControl.nav TabItem:pointerover">
+      <Setter Property="Background" Value="{DynamicResource NavItemHoverBrush}" />
+    </Style>
+    <Style Selector="TabControl.nav TabItem:selected">
+      <Setter Property="Background" Value="{DynamicResource NavItemSelectedBrush}" />
+    </Style>
+    <Style Selector="TabControl.nav TabItem:selected /template/ Border#PART_SelectedPipe">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <!-- The save strip: compact rows, no list background behind the window's. -->
+    <Style Selector="ListBox.strip">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.strip ListBoxItem">
+      <Setter Property="Padding" Value="6,4" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <!-- Toolbar buttons that hold only an icon: no fill until hovered, as in native toolbars. -->
+    <Style Selector="Button.subtle">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.subtle:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.colheader">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,2" />
+    </Style>
+    <Style Selector="Button PathIcon">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+    </Style>
+    <Style Selector="Button.colheader PathIcon">
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+    </Style>
+    <!-- Health, Magicka and Stamina in the game's colours. -->
+    <Style Selector="ProgressBar.health">
+      <Setter Property="Foreground" Value="{DynamicResource HealthBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.magicka">
+      <Setter Property="Foreground" Value="{DynamicResource MagickaBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.stamina">
+      <Setter Property="Foreground" Value="{DynamicResource StaminaBrush}" />
+    </Style>
+    <!-- Level progress and skills in grey, so blue means only Magicka. -->
+    <Style Selector="ProgressBar.neutral">
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+    </Style>
+    <!-- Tables sit on the window's surface, not on a grey slab. -->
+    <Style Selector="ListBox.table">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.table ListBoxItem">
+      <Setter Property="Padding" Value="12,3" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+  </Application.Styles>
+  <!-- Chip lists, shared by the details tabs. -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://SkyrimSaveExplorer/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Map colours: the dataviz palette's first two categorical slots, stepped per theme and checked with its
+           validator (CVD separation passes; the light orange is 2.9:1 on white, so the map also tells marks apart
+           by shape and has a legend). -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <!-- The window's base surface: Windows 11's light and dark base layers, not pure white or black. -->
+          <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#F3F3F3" />
+          <!-- Raised surfaces (expanders) sit one step lighter than the base, as Windows 11 cards do. -->
+          <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ExpanderContentBackground" Color="#FFFFFF" />
+          <!-- Navigation pane rows: Windows 11's subtle fills. -->
+          <SolidColorBrush x:Key="NavItemHoverBrush" Color="#0A000000" />
+          <SolidColorBrush x:Key="NavItemSelectedBrush" Color="#0F000000" />
+          <!-- The game's attribute colours, stepped per theme so each bar is at least 3:1 against its track. -->
+          <SolidColorBrush x:Key="HealthBrush" Color="#B3261E" />
+          <SolidColorBrush x:Key="MagickaBrush" Color="#1F5FBF" />
+          <SolidColorBrush x:Key="StaminaBrush" Color="#23692A" />
+          <SolidColorBrush x:Key="MapMarkerBrush" Color="#257de0" />
+          <SolidColorBrush x:Key="MapTrailBrush" Color="#f47230" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#202020" />
+          <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#2B2B2B" />
+          <SolidColorBrush x:Key="ExpanderContentBackground" Color="#2B2B2B" />
+          <SolidColorBrush x:Key="NavItemHoverBrush" Color="#0FFFFFFF" />
+          <SolidColorBrush x:Key="NavItemSelectedBrush" Color="#15FFFFFF" />
+          <SolidColorBrush x:Key="HealthBrush" Color="#FF7B72" />
+          <SolidColorBrush x:Key="MagickaBrush" Color="#5C9DFF" />
+          <SolidColorBrush x:Key="StaminaBrush" Color="#5CC46A" />
+          <SolidColorBrush x:Key="MapMarkerBrush" Color="#338ced" />
+          <SolidColorBrush x:Key="MapTrailBrush" Color="#e76624" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <DataTemplate x:Key="ChipTemplate" x:DataType="vm:Chip">
+        <Border Classes="entry" Classes.unnamed="{Binding Unnamed}" Focusable="True" ToolTip.Tip="{Binding Text}"
+                AutomationProperties.Name="{Binding Text}">
+          <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+        </Border>
+      </DataTemplate>
+      <!-- A table column header that sorts: the name, and a chevron for the direction when sorted by it. -->
+      <DataTemplate x:Key="SortHeaderTemplate" x:DataType="vm:SortColumn">
+        <Button Classes="colheader" Command="{Binding SortCommand}" AutomationProperties.Name="{Binding SortLabel}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+            <PathIcon Data="{StaticResource ChevronUpIcon}" IsVisible="{Binding IsAscending}" VerticalAlignment="Center" />
+            <PathIcon Data="{StaticResource ChevronDownIcon}" IsVisible="{Binding IsDescending}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </DataTemplate>
+      <!-- Named entries in columns, then the unnamed form IDs behind a disclosure link. -->
+      <DataTemplate x:Key="ChipGroupTemplate" x:DataType="vm:ChipGroup">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding Named}" ItemTemplate="{StaticResource ChipTemplate}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="240" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+          <ToggleButton x:Name="UnnamedToggle" Classes="disclosure" IsVisible="{Binding HasUnnamed}"
+                        AutomationProperties.Name="{Binding UnnamedLabel}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{StaticResource ChevronRightIcon}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding UnnamedLabel}" />
+            </StackPanel>
+          </ToggleButton>
+          <ItemsControl ItemsSource="{Binding Unnamed}" ItemTemplate="{StaticResource ChipTemplate}"
+                        IsVisible="{Binding #UnnamedToggle.IsChecked}" Margin="18,2,0,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="120" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

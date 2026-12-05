@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EssExplorer.App.ViewModels"
+             x:Class="EssExplorer.App.Views.BooksTab"
+             x:DataType="vm:BooksViewModel">
+  <Panel>
+    <TextBlock x:Name="NoBooksText" Classes="muted" Text="No books read in this save." IsVisible="{Binding !HasAny}" Margin="0,12" />
+    <DockPanel Margin="0,8" IsVisible="{Binding HasAny}">
+      <WrapPanel DockPanel.Dock="Top" Classes="toolbar">
+        <TextBox x:Name="BookSearchBox" Text="{Binding Search}" PlaceholderText="Search books or form IDs" Width="280"
+                 AutomationProperties.Name="Search books" />
+        <CheckBox x:Name="SkillBooksOnlyBox" IsChecked="{Binding SkillBooksOnly}" Content="Skill books only" VerticalAlignment="Center" />
+        <Border Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:BooksViewModel.Help}"
+                AutomationProperties.Name="About books" AutomationProperties.HelpText="{x:Static vm:BooksViewModel.Help}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+        <TextBlock x:Name="BookSummaryText" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap">
+          <Run Text="{Binding Summary}" /><Run Text=". " /><Run Text="{Binding Note}" />
+        </TextBlock>
+      </WrapPanel>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,100,100" Margin="12,10,12,4">
+        <TextBlock Text="Title" FontWeight="SemiBold" />
+        <TextBlock Grid.Column="1" Text="Skill book" FontWeight="SemiBold" ToolTip.Tip="Reading it raised a skill" />
+        <TextBlock Grid.Column="2" Text="Form ID" FontWeight="SemiBold" />
+      </Grid>
+      <ListBox x:Name="BookList" Classes="table" ItemsSource="{Binding Rows}" AutomationProperties.Name="Books read">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:BookRow">
+            <Grid ColumnDefinitions="*,100,100">
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Classes.id="{Binding Unnamed}" Margin="0,0,12,0" />
+              <TextBlock Grid.Column="1" Text="skill book" IsVisible="{Binding SkillBook}" />
+              <TextBlock Grid.Column="2" Text="{Binding FormId}" Classes="id" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+  </Panel>
+</UserControl>

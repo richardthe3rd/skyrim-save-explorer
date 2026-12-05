@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EssExplorer.App.ViewModels"
+             x:Class="EssExplorer.App.Views.AlchemyTab"
+             x:DataType="vm:AlchemyViewModel">
+  <UserControl.Styles>
+    <!-- An effect not learned yet: outlined, like an unnamed ID. -->
+    <Style Selector="Border.chip.unknown">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <!-- The effect being filtered on. -->
+    <Style Selector="Border.chip.match">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <TextBlock x:Name="NoAlchemyText" Classes="muted" Text="No ingredient effects learned or items made in this save." Margin="0,12"
+               IsVisible="{Binding IsEmpty}" />
+    <!-- Player-made items folded above the ingredients, so the effect chips get the pane's width. -->
+    <DockPanel Margin="0,8">
+      <Expander x:Name="MadeSection" DockPanel.Dock="Top" IsVisible="{Binding HasMade}" HorizontalAlignment="Stretch" Padding="12,6"
+                Margin="0,0,0,8">
+        <Expander.Header>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="{Binding MadeTitle}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <Border Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:AlchemyViewModel.MadeHelp}"
+                    AutomationProperties.Name="About player-made items" AutomationProperties.HelpText="{x:Static vm:AlchemyViewModel.MadeHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+          </StackPanel>
+        </Expander.Header>
+        <ScrollViewer MaxHeight="320">
+          <ItemsControl ItemsSource="{Binding Made}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MadeGroup">
+                <StackPanel Width="300" Margin="0,0,24,8">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                  <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MadeItem">
+                        <StackPanel Margin="0,2,0,4">
+                          <TextBlock Text="{Binding Effects}" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Detail}" Classes="id" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Expander>
+      <DockPanel x:Name="IngredientsSection" IsVisible="{Binding HasIngredients}">
+        <WrapPanel DockPanel.Dock="Top" Classes="toolbar">
+          <TextBox x:Name="IngredientSearchBox" Text="{Binding Search}" PlaceholderText="Search ingredients" Width="220"
+                   AutomationProperties.Name="Search ingredients" />
+          <ComboBox x:Name="EffectPicker" ItemsSource="{Binding EffectFilters}" SelectedItem="{Binding EffectFilter}" MinWidth="220"
+                    AutomationProperties.Name="Ingredients with effect" />
+          <Border Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:AlchemyViewModel.Help}"
+                  AutomationProperties.Name="About ingredients" AutomationProperties.HelpText="{x:Static vm:AlchemyViewModel.Help}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+          <TextBlock x:Name="IngredientNoteText" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap">
+            <Run Text="{Binding Summary}" /><Run Text=". " /><Run Text="{Binding Note}" />
+          </TextBlock>
+        </WrapPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="190,50,*" Margin="12,10,12,4">
+          <TextBlock Text="Ingredient" FontWeight="SemiBold" />
+          <TextBlock Grid.Column="1" Text="Held" FontWeight="SemiBold" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="2" Text="Effects" FontWeight="SemiBold" Margin="16,0,0,0" ToolTip.Tip="Filled: learned. Outlined: not learned yet." />
+        </Grid>
+        <ListBox x:Name="IngredientList" Classes="table" ItemsSource="{Binding Rows}" AutomationProperties.Name="Ingredients">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:IngredientRow">
+              <Grid ColumnDefinitions="190,50,*">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Classes.id="{Binding Unnamed}" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding FormId}" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="1" Text="{Binding Held}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <ItemsControl Grid.Column="2" ItemsSource="{Binding Effects}" Margin="16,3,0,0">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EffectChip">
+                      <Border Classes="chip" Classes.unknown="{Binding !Known}" Classes.match="{Binding Match}" Focusable="True"
+                              AutomationProperties.Name="{Binding AccessibleName}">
+                        <TextBlock Text="{Binding Name}" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </DockPanel>
+  </Panel>
+</UserControl>

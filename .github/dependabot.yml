@@ -1,0 +1,47 @@
+# Dependabot version updates. Commit messages follow Conventional Commits (see CLAUDE.md):
+# "build(deps): bump ..." for NuGet and the SDK, "ci(deps): bump ..." for workflow actions.
+# Not covered: tools/python (only lower bounds, >=, in pyproject.toml) and the git-cliff
+# version pinned inside release.yml's run step.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/London
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      avalonia:
+        patterns: ["Avalonia*"]
+      tests:
+        patterns: ["xunit*", "Microsoft.NET.Test.Sdk"]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/London
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/London
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]

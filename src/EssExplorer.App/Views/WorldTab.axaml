@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EssExplorer.App.ViewModels"
+             x:Class="EssExplorer.App.Views.WorldTab"
+             x:DataType="vm:WorldViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="LabelValueRow" x:DataType="vm:LabelValue">
+      <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,0,12,0" />
+        <TextBlock Grid.Column="1" Text="{Binding Value}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <ScrollViewer>
+    <Grid Margin="0,8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="560" />
+        <ColumnDefinition Width="24" />
+        <ColumnDefinition Width="*" MaxWidth="520" />
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <StackPanel x:Name="ClearedSection" IsVisible="{Binding Cleared.HasAny}">
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
+            <TextBlock Classes="h2" Text="Cleared locations" Margin="0" />
+            <Border Classes="info" ToolTip.Tip="{x:Static vm:WorldViewModel.ClearedHelp}" AutomationProperties.Name="About cleared locations"
+                    AutomationProperties.HelpText="{x:Static vm:WorldViewModel.ClearedHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+          </StackPanel>
+          <TextBlock Classes="muted" Text="{Binding ClearedSummary}" TextWrapping="Wrap" Margin="0,0,0,6" />
+          <ContentControl Content="{Binding Cleared}" ContentTemplate="{StaticResource ChipGroupTemplate}" />
+        </StackPanel>
+        <StackPanel x:Name="MarkersSection" IsVisible="{Binding HasMarkers}">
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,4">
+            <TextBlock Classes="h2" Text="Map markers (inferred)" Margin="0" />
+            <Border Classes="info" ToolTip.Tip="{x:Static vm:WorldViewModel.MarkersHelp}" AutomationProperties.Name="About map markers"
+                    AutomationProperties.HelpText="{x:Static vm:WorldViewModel.MarkersHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Markers}" ItemTemplate="{StaticResource LabelValueRow}" MaxWidth="360" HorizontalAlignment="Left" />
+        </StackPanel>
+        <StackPanel x:Name="PluginsSection" IsVisible="{Binding Plugins.HasAny}" Margin="0,12,0,0">
+          <Expander HorizontalAlignment="Stretch" Padding="8,6">
+            <Expander.Header>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding PluginsTitle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border Classes="info" ToolTip.Tip="{x:Static vm:WorldViewModel.PluginsHelp}" AutomationProperties.Name="About plugins"
+                        AutomationProperties.HelpText="{x:Static vm:WorldViewModel.PluginsHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+              </StackPanel>
+            </Expander.Header>
+            <ContentControl Content="{Binding Plugins}" ContentTemplate="{StaticResource ChipGroupTemplate}" />
+          </Expander>
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Grid.Column="2">
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
+          <TextBlock Classes="h2" Text="Words of power" Margin="0" />
+          <Border Classes="info" ToolTip.Tip="{x:Static vm:WorldViewModel.WordsHelp}" AutomationProperties.Name="About words of power"
+                  AutomationProperties.HelpText="{x:Static vm:WorldViewModel.WordsHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+        </StackPanel>
+        <TextBlock x:Name="WordsSummaryText" Classes="muted" Text="{Binding WordsSummary}" TextWrapping="Wrap" Margin="0,0,0,6" />
+        <ContentControl Content="{Binding Words}" ContentTemplate="{StaticResource ChipGroupTemplate}" IsVisible="{Binding Words.HasAny}" />
+        <StackPanel x:Name="WordWallsSection" IsVisible="{Binding HasWordWalls}">
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,4">
+            <TextBlock Classes="h2" Text="Word walls (inferred)" Margin="0" />
+            <Border Classes="info" ToolTip.Tip="{x:Static vm:WorldViewModel.WordWallsHelp}" AutomationProperties.Name="About word walls"
+                    AutomationProperties.HelpText="{x:Static vm:WorldViewModel.WordWallsHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding WordWalls}" ItemTemplate="{StaticResource LabelValueRow}" />
+        </StackPanel>
+        <StackPanel x:Name="CrimeSection" IsVisible="{Binding HasCrime}">
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,4">
+            <TextBlock Classes="h2" Text="Crime records (heuristic)" Margin="0" />
+            <Border Classes="info" ToolTip.Tip="{x:Static vm:WorldViewModel.CrimeHelp}" AutomationProperties.Name="About crime records"
+                    AutomationProperties.HelpText="{x:Static vm:WorldViewModel.CrimeHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,100,100" Margin="0,0,0,4">
+            <TextBlock Text="Hold" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="Counter A" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="2" Text="Counter B" FontWeight="SemiBold" HorizontalAlignment="Right" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Crime}" AutomationProperties.Name="Crime records">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CrimeRow">
+                <Grid ColumnDefinitions="*,100,100" Margin="0,2">
+                  <TextBlock Text="{Binding Hold}" />
+                  <TextBlock Grid.Column="1" Text="{Binding CounterA}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="2" Text="{Binding CounterB}" HorizontalAlignment="Right" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

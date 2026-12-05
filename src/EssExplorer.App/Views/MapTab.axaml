@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EssExplorer.App.ViewModels"
+             xmlns:views="using:EssExplorer.App.Views"
+             x:Class="EssExplorer.App.Views.MapTab"
+             x:DataType="vm:MapViewModel">
+  <Panel>
+    <TextBlock x:Name="NoMapText" Classes="muted" Text="No map positions in this save." Margin="0,12" IsVisible="{Binding !HasPositions}" />
+    <DockPanel Margin="0,8" IsVisible="{Binding HasPositions}">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+        <Border DockPanel.Dock="Left" Margin="0,0,6,0" Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:MapViewModel.Help}"
+                AutomationProperties.Name="About the map" AutomationProperties.HelpText="{x:Static vm:MapViewModel.Help}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+        <TextBlock x:Name="MapSummary" Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+      <!-- Legend and toggles: each mark's shape and colour beside its name. -->
+      <WrapPanel DockPanel.Dock="Top" Classes="toolbar">
+        <CheckBox x:Name="ShowDiscoveredBox" IsChecked="{Binding ShowDiscovered}" AutomationProperties.Name="Show discovered markers">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse Width="10" Height="10" Fill="{DynamicResource MapMarkerBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="Discovered" />
+          </StackPanel>
+        </CheckBox>
+        <CheckBox IsChecked="{Binding ShowSeen}" AutomationProperties.Name="Show markers seen only">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemControlForegroundBaseMediumBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="Seen only" />
+          </StackPanel>
+        </CheckBox>
+        <CheckBox IsChecked="{Binding ShowHidden}" AutomationProperties.Name="Show markers not shown on the map">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse Width="8" Height="8" Stroke="{DynamicResource SystemControlForegroundBaseHighBrush}" StrokeThickness="1" VerticalAlignment="Center" />
+            <TextBlock Text="Not shown" />
+          </StackPanel>
+        </CheckBox>
+        <CheckBox IsChecked="{Binding ShowTrail}" AutomationProperties.Name="Show where each save was made">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Rectangle Width="8" Height="8" Fill="{DynamicResource MapTrailBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="Saves (trail)" />
+          </StackPanel>
+        </CheckBox>
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="✚" Foreground="{DynamicResource MapTrailBrush}" FontWeight="Bold" />
+          <TextBlock Text="This save" />
+        </StackPanel>
+      </WrapPanel>
+      <Expander DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" Padding="12,6" Margin="0,8,0,0">
+        <Expander.Header>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Map picture underneath (optional)" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Border Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:MapViewModel.ImageHelp}"
+                    AutomationProperties.Name="About the map picture" AutomationProperties.HelpText="{x:Static vm:MapViewModel.ImageHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="6">
+          <WrapPanel Classes="toolbar">
+            <Button Content="Choose picture…" Click="ChoosePicture" />
+            <Button Content="Remove picture" Click="RemovePicture" IsVisible="{Binding Image.HasImage}" />
+            <TextBlock Classes="muted" Text="{Binding Image.Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </WrapPanel>
+          <Grid ColumnDefinitions="90,*,90,*" RowDefinitions="Auto,Auto" IsVisible="{Binding Image.HasImage}">
+            <TextBlock Text="Scale %" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="50" Maximum="250" Value="{Binding Image.Scale}" Margin="0,0,16,0" AutomationProperties.Name="Picture scale" />
+            <TextBlock Grid.Column="2" Text="Opacity %" VerticalAlignment="Center" />
+            <Slider Grid.Column="3" Minimum="10" Maximum="100" Value="{Binding Image.Opacity}" AutomationProperties.Name="Picture opacity" />
+            <TextBlock Grid.Row="1" Text="Shift right" VerticalAlignment="Center" />
+            <Slider Grid.Row="1" Grid.Column="1" Minimum="-60" Maximum="60" Value="{Binding Image.ShiftX}" Margin="0,0,16,0" AutomationProperties.Name="Shift picture right" />
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="Shift down" VerticalAlignment="Center" />
+            <Slider Grid.Row="1" Grid.Column="3" Minimum="-60" Maximum="60" Value="{Binding Image.ShiftY}" AutomationProperties.Name="Shift picture down" />
+          </Grid>
+        </StackPanel>
+      </Expander>
+      <views:MapView x:Name="MapCanvas" Map="{Binding}" MinHeight="300" Margin="0,8,0,0"
+                     AutomationProperties.Name="Map of markers and save positions" AutomationProperties.HelpText="{Binding Summary}" />
+    </DockPanel>
+  </Panel>
+</UserControl>

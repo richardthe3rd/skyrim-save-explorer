@@ -1,0 +1,139 @@
+# Quality gates for the essdecode reference decoder (tools/python/essdecode, tools/python/tests, tools/python/decode_save.py).
+# Run everything with:  python3 tools/python/check.py      (from the project folder)
+# The older scripts beside it (skyrim_save_parser.py, explorer_data.py, build_explorer.py, ...)
+# are not held to these rules.
+
+[project]
+name = "essdecode"
+version = "0.1.0"
+description = "Reference decoder for Skyrim SE/AE save files (.ess), following UESP Save File Format"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["ruff>=0.17", "mypy>=2.3", "pytest>=9", "pytest-cov>=7", "hypothesis>=6.170", "vulture>=2.16"]
+# Occasional test-suite quality check, not a gate: python3 tools/python/mutation.py --mutmut
+mutation = ["mutmut>=3.8"]
+
+# -- Ruff: lint + format ---------------------------------------------------------------------
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["."]
+include = ["essdecode/**/*.py", "tests/**/*.py", "decode_save.py", "check.py", "mutation.py"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # Conflicts between rule sets (Ruff picks one of each pair).
+    "D203",    # blank line before class docstring: D211 (none) is used instead
+    "D213",    # multi-line summary on second line: D212 (first line) is used instead
+    # Conflicts with the formatter (ruff docs, "conflicting lint rules").
+    "COM812",  # trailing commas: the formatter decides
+    "ISC001",  # implicit string concatenation on one line: the formatter may produce it
+    # Deliberate for this codebase.
+    "PLR2004", # magic values: a binary format is made of them; each is commented where it is used
+    "FBT001",  # boolean positional arg: `strict` is part of the uniform change-form decoder signature
+    "FBT002",  #   (same)
+    "EM101",   # literal in exception: DecodeError messages are the point of the call; no traceback
+    "EM102",   #   duplication problem arises because they are short and specific
+    "TRY003",  #   (same: long messages are wanted, they carry the offset and the expected layout)
+    "ARG001",  # unused argument: decoders share one signature (r, form_id, flags, ctx, strict)
+    "CPY001",  # copyright header: a personal project, no licence notice wanted
+    "D403",    # capitalised first word: docstrings may open with a UESP field name (vsval, refID)
+    "D105",    # docstring in magic methods: __repr__ etc. are self-explanatory
+    "D107",    # docstring in __init__: the class docstring describes construction
+    "PLR0913", # too many arguments: Reader(data, pos, end, base, context) mirrors the format
+    "PLR0917", #   (same; preview rule)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101",    # assert is how pytest checks
+    "D103",    # test functions are named for what they check
+    "PLR2004", # expected values in tests
+    "INP001",  # tests/ is not a package
+    "ANN",     # test helpers and fixtures need no annotations beyond what mypy infers
+    "S311",    # random is used to pick corruption offsets, not for security
+    "SLF001",  # tests may inspect private helpers
+]
+"decode_save.py" = ["INP001", "T201"]
+"check.py" = ["INP001", "T201", "S603", "S607"]
+"mutation.py" = ["INP001", "T201", "S603", "S607", "E501"]  # E501: the mutant table
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.pylint]
+max-branches = 15
+max-returns = 8
+max-statements = 60
+
+# -- mypy: strict typing ---------------------------------------------------------------------
+[tool.mypy]
+# python_version is left to the running interpreter: pinning 3.10 makes mypy reject the
+# 3.12 syntax in installed stubs (numpy, via pytest). Ruff's target-version guards 3.10 syntax.
+strict = true
+files = ["essdecode", "tests", "decode_save.py", "check.py", "mutation.py"]
+mypy_path = ".:tests"
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
+
+[[tool.mypy.overrides]]
+# The old parser and explorer scripts are only imported by the regression tests; they are
+# outside the strict scope.
+module = ["skyrim_save_parser", "explorer_data"]
+follow_imports = "skip"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Decoded data is the recursive union spec.Value. Tests index into it directly
+# (out["face"]["hair_color"]); narrowing every step would bury what is being checked, and a
+# wrong shape fails the test anyway. Everything else (annotations, calls, arguments) is checked.
+module = ["test_units", "test_uesp_spec", "test_regression", "test_explorer_data", "test_fuzz", "conftest"]
+disable_error_code = ["index", "call-overload", "union-attr", "operator"]
+
+# -- pytest + coverage -----------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+markers = ["old_parser: compares against the old heuristic parser (not an independent oracle)"]
+filterwarnings = [
+    "error",
+    # The old parser and explorer_data.py (outside this scope) leave files to the garbage
+    # collector; only the regression tests import them.
+    "ignore:unclosed file:ResourceWarning",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["essdecode"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+# -- vulture: dead code ----------------------------------------------------------------------
+[tool.vulture]
+paths = ["essdecode", "decode_save.py"]
+min_confidence = 80
+
+# -- mutmut: mutation testing (tools/python/mutation.py --mutmut; not part of check.py's gates) ----
+[tool.mutmut]
+source_paths = ["essdecode/"]
+also_copy = [
+    "tests/",
+    "skyrim_save_parser.py",
+    "explorer_data.py",
+]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-o", "addopts="]
+pytest_add_cli_args_test_selection = ["tests/"]

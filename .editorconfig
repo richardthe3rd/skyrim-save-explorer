@@ -1,0 +1,68 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{csproj,props,targets,slnx,xml,axaml,json,yml,yaml}]
+indent_size = 2
+
+[*.cs]
+# Style: file-scoped namespaces, var where the type is apparent, braces always.
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_prefer_braces = true:warning
+dotnet_style_qualification_for_field = false:warning
+dotnet_style_qualification_for_property = false:warning
+dotnet_style_qualification_for_method = false:warning
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = true
+dotnet_diagnostic.IDE0005.severity = warning # unnecessary using
+dotnet_diagnostic.IDE0161.severity = warning # file-scoped namespace
+
+# CA1720 (identifier contains type name): the reader's methods and layout names are the save
+# format's own type names (UESP: uint8, uint32, float32), which is the point of them.
+dotnet_diagnostic.CA1720.severity = none
+
+# --- AnalysisLevel latest-all (Dec 2026): every CA rule is on; the exceptions below say why. ---
+
+# CA2007 (ConfigureAwait): the awaits are in the UI, whose continuations must return to the UI
+# thread; Core has no awaits.
+dotnet_diagnostic.CA2007.severity = none
+# CA1515 (make public types internal): App types are used by the headless UI tests and by compiled
+# XAML bindings; making them internal would need InternalsVisibleTo for no gain in an exe.
+dotnet_diagnostic.CA1515.severity = none
+# CA1002 (do not expose List<T>): the decoded record tree is plain Record / List<object?> on
+# purpose, mirroring the Python reference's dicts and lists (docs/architecture.md).
+dotnet_diagnostic.CA1002.severity = none
+# CA1724 (type name matches a namespace): Layout (System.Windows.Forms.Layout) and App
+# (EssExplorer.App, Avalonia's convention) clash only with namespaces this code never imports.
+dotnet_diagnostic.CA1724.severity = none
+# CA1819 (array properties): Reader.Data and the change-form / global-data bodies are byte[] so the
+# decoder can slice them without copying; they are read-only by convention.
+dotnet_diagnostic.CA1819.severity = none
+
+# Code-quality and selected style rules raised to warnings (so to errors in the build).
+dotnet_analyzer_diagnostic.category-CodeQuality.severity = warning
+dotnet_code_quality_unused_parameters = non_public
+dotnet_diagnostic.IDE0004.severity = warning # unnecessary cast
+dotnet_diagnostic.IDE0028.severity = warning # collection initialiser
+dotnet_diagnostic.IDE0032.severity = warning # auto property
+dotnet_diagnostic.IDE0035.severity = warning # unreachable code
+dotnet_diagnostic.IDE0051.severity = warning # unused private member
+dotnet_diagnostic.IDE0052.severity = warning # unread private member
+dotnet_diagnostic.IDE0059.severity = warning # value assigned but never used
+dotnet_diagnostic.IDE0060.severity = warning # unused parameter (non-public only, see above)
+dotnet_diagnostic.IDE0079.severity = warning # unnecessary suppression
+dotnet_diagnostic.IDE0090.severity = warning # target-typed new
+dotnet_diagnostic.IDE0200.severity = warning # lambda that could be a method group
+dotnet_diagnostic.IDE0300.severity = warning # collection expression for arrays
+dotnet_diagnostic.IDE0301.severity = warning # collection expression for empty
+dotnet_diagnostic.IDE0305.severity = warning # collection expression for fluent .ToList()
+
+[tests/**.cs]
+# CA5394 (insecure Random): seeded Random gives reproducible fuzz inputs; nothing here is security.
+dotnet_diagnostic.CA5394.severity = none

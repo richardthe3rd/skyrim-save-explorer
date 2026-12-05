@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EssExplorer.App/EssExplorer.App.csproj" />
+    <Project Path="src/EssExplorer.Cli/EssExplorer.Cli.csproj" />
+    <Project Path="src/EssExplorer.Core/EssExplorer.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EssExplorer.App.Tests/EssExplorer.App.Tests.csproj" />
+    <Project Path="tests/EssExplorer.Core.Tests/EssExplorer.Core.Tests.csproj" />
+  </Folder>
+</Solution>

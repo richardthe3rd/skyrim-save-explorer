@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  commits:
+    name: Conventional Commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check commit subjects
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Every non-merge commit in the PR: type(scope)!: description (see CLAUDE.md).
+          pattern='^[0-9a-f]+ (feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\([^)]+\))?!?: .+'
+          bad=$(git log --no-merges --format='%h %s' "$BASE..$HEAD" | grep -Ev "$pattern" || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Commit subjects not in Conventional Commits form (type(scope): description):"
+            echo "$bad"
+            exit 1
+          fi
+  build:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore EssExplorer.slnx
+      # Analysers and code style run in the build (warnings are errors); this checks layout.
+      - run: dotnet format EssExplorer.slnx --verify-no-changes --no-restore
+      - run: dotnet build EssExplorer.slnx -c Release --no-restore
+      - run: dotnet test EssExplorer.slnx -c Release --no-build
+        if: matrix.os != 'ubuntu-latest'
+      # Coverage is an indication of what the tests reach, not a target: nothing fails on it.
+      - run: dotnet test EssExplorer.slnx -c Release --no-build --collect "Code Coverage;Format=cobertura" --results-directory coverage
+        if: matrix.os == 'ubuntu-latest'
+      - name: Coverage report
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dotnet tool restore
+          dotnet tool run reportgenerator "-reports:coverage/**/*.cobertura.xml" -targetdir:coverage/report \
+            "-reporttypes:HtmlInline;MarkdownSummaryGithub;Badges" \
+            "-assemblyfilters:+EssExplorer;+EssExplorer.Core;+EssExplorer.Cli" "-filefilters:-*.g.cs"
+          cat coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: coverage-report
+          path: coverage/report
+          if-no-files-found: error
+
+  coverage-badge:
+    name: Coverage badge
+    # Main only: the README shows the badge from the badges branch, which this job rewrites.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Push the badge to the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n coverage-report -D report
+          mkdir badges && cd badges
+          git init -q -b badges
+          cp ../report/badge_linecoverage.svg coverage.svg
+          git add coverage.svg
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -q -m "chore: coverage badge for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
+
+  python-reference:
+    name: Python reference decoder
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest hypothesis
+      # The old_parser comparisons hold for Aldric's saves only (the old heuristic parser finds
+      # no factions in the Prisoner save), so they are left out here.
+      - run: python -m pytest -p no:cacheprovider -m "not old_parser"
+        working-directory: tools/python
+      - name: testdata/reference matches the Python decoder
+        run: |
+          tools/regenerate-reference.sh
+          git diff --exit-code --stat testdata/reference || {
+            echo "::error::testdata/reference is out of date: run tools/regenerate-reference.sh and commit the result"
+            exit 1
+          }
+
+  publish:
+    name: Windows exe
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Publish self-contained single file
+        run: >
+          dotnet publish src/EssExplorer.App/EssExplorer.App.csproj -c Release -r win-x64
+          --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none -o publish
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SkyrimSaveExplorer-win-x64
+          path: publish/SkyrimSaveExplorer.exe
+          if-no-files-found: error
