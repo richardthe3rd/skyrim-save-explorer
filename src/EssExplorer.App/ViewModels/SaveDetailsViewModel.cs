@@ -508,7 +508,7 @@ public static partial class Formats
         }
     }
 
-    /// <summary>A name that is still a bare form ID (no entry in the name tables), perhaps with a perk's rank.</summary>
+    /// <summary>A name that is still a bare form ID (the game's files give it no name), perhaps with a perk's rank.</summary>
     public static bool IsFormId(string s) => FormIdPattern().IsMatch(s);
 
     /// <summary>

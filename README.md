@@ -65,8 +65,8 @@ Pushing a tag `vX.Y.Z` publishes it to a GitHub Release.
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). It does not cover the Skyrim saves in `testdata/saves`,
-the name tables in `tools/python/*.tsv`, or any game data the app reads from your Skyrim installation.
+The code is under the [MIT licence](LICENSE). It does not cover the Skyrim saves in `testdata/saves`
+or any game data the app reads from your Skyrim installation.
 
 Skyrim Save Explorer is an unofficial fan tool. It is not made, endorsed or supported by Bethesda Softworks
 or ZeniMax Media. The Elder Scrolls and Skyrim are trademarks of ZeniMax Media Inc.

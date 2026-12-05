@@ -81,8 +81,8 @@ oldest first, for moving through that character's history. The two side columns 
 hid them) were removed on 3 Dec 2026 to give the details the window. The Timeline tab stays: the strip
 picks which save is shown, the Timeline charts values across all of them.
 
-**No game data in the repository (Dec 2026).** The built-in name tables (`tools/python/*.tsv`) were
-removed before the repository went public. The largest was a copy of a third-party community spreadsheet
+**No game data in the repository (Dec 2026).** An earlier, private version shipped built-in name
+tables; they were removed before the code was published. The largest was a copy of a third-party community spreadsheet
 of Skyrim.esm's form IDs and names, with no licence; the ingredient effects came from UESP. Names, item
 groups, values and weights, and ingredient effects (INGR EFID fields, named by their MGEF records) now
 come only from the player's own Data folder. Without one, forms show as their IDs and effects as

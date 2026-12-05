@@ -75,7 +75,7 @@ data table it needs is missing. Trial decoding uses `Try*` methods, not exceptio
   objectives and markers through `GameNames`. The UI thread builds `SaveDetailsViewModel`, then reads the previous
   save for Changes. `loadVersion` drops stale results.
 - Timeline: one `TimelineViewModel` per character, kept until the next refresh. It reads every save in
-  sequence on a worker with `ExplorerSections.None` and the built-in names (no quests, map markers,
+  sequence on a worker with `ExplorerSections.None` and no names (no quests, map markers,
   followers or plugin names: three to four times faster than a full read), caches points by path, size
   and write time, and sorts them by hours played. `AfterGap` breaks lines at unreadable saves
   (inferred). Showing another character pauses its read after the save in progress; it starts again
