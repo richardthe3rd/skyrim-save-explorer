@@ -17,6 +17,7 @@ public sealed partial class PluginFormNames : IFormNames, IQuestObjectives, IMap
     private readonly Dictionary<uint, uint[]> effects = [];
     private readonly Dictionary<uint, ItemInfo> items = [];
     private readonly Dictionary<uint, (uint World, double X, double Y)> markers = [];
+    private readonly Dictionary<uint, uint> locationMarkers = [];
     private readonly Dictionary<uint, string> names = [];
     private readonly Dictionary<uint, Dictionary<int, string>> objectives = [];
     private readonly List<string> problems = [];
@@ -85,6 +86,8 @@ public sealed partial class PluginFormNames : IFormNames, IQuestObjectives, IMap
     public int MarkerCount => markers.Count;
 
     public (uint World, double X, double Y)? MarkerPosition(uint refId) => markers.TryGetValue(refId, out var m) ? m : null;
+
+    public uint? LocationMarker(uint locationId) => locationMarkers.TryGetValue(locationId, out var r) ? r : null;
 
     /// <summary>Objective texts read, across all quests.</summary>
     public int ObjectiveCount => objectives.Values.Sum(q => q.Count);
@@ -206,6 +209,19 @@ public sealed partial class PluginFormNames : IFormNames, IQuestObjectives, IMap
             if (record.Item is { } item)
             {
                 items[id] = item; // a later plugin's override replaces it, as in the game
+            }
+
+            if (record.Type == "LCTN")
+            {
+                // A later plugin's location record replaces the whole record, marker included.
+                if (record.LocationMarker is { } m && LoadOrderId(m, header, plugin, slots) is { } markerRef)
+                {
+                    locationMarkers[id] = markerRef;
+                }
+                else
+                {
+                    locationMarkers.Remove(id);
+                }
             }
 
             if (record.Effects.Count > 0)

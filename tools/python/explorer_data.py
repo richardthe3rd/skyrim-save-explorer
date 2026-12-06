@@ -300,6 +300,10 @@ def explorer_record(path: str) -> dict:
                                key=lambda x: x["name"])
     cleared = sorted(nm(cf.form_id) for cf in by_type.get("LCTN", []) if cf.change_flags & CHANGE_LOCATION_CLEARED)
     out["locations_cleared"] = cleared
+    # The same locations' form IDs, in the same order (by name, then form ID), so a viewer can find each one's map marker.
+    out["locations_cleared_ids"] = [hx(cf.form_id) for cf in sorted(
+        (cf for cf in by_type.get("LCTN", []) if cf.change_flags & CHANGE_LOCATION_CLEARED),
+        key=lambda cf: (nm(cf.form_id), cf.form_id))]
     out["word_walls_inferred"] = [{"location": loc_, "shout": WORDWALLS[loc_]} for loc_ in cleared if loc_ in WORDWALLS]
     # HEURISTIC: WOOP bodies; byte 2 non-zero read as "unlocked"
     out["words_of_power"] = [{"id": hx(cf.form_id), "name": nm(cf.form_id),

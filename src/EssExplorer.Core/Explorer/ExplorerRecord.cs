@@ -59,6 +59,9 @@ public sealed record ExplorerRecord
 
     public required IReadOnlyList<string> LocationsCleared { get; init; }
 
+    /// <summary>The form IDs (8 hex digits) of <see cref="LocationsCleared"/>, in the same order.</summary>
+    public required IReadOnlyList<string> LocationsClearedIds { get; init; }
+
     public required IReadOnlyList<WordWall> WordWallsInferred { get; init; }
 
     public required IReadOnlyList<WordOfPower> WordsOfPower { get; init; }
@@ -119,6 +122,7 @@ public sealed record ExplorerRecord
         r["ingredients_known"] = Rows(IngredientsKnown, i => i.ToRecord());
         r["books_read"] = Rows(BooksRead, b => b.ToRecord());
         r["locations_cleared"] = Strings(LocationsCleared);
+        r["locations_cleared_ids"] = Strings(LocationsClearedIds);
         r["word_walls_inferred"] = Rows(WordWallsInferred, w => w.ToRecord());
         r["words_of_power"] = Rows(WordsOfPower, w => w.ToRecord());
         r["quests"] = Rows(Quests, q => q.ToRecord());
