@@ -281,6 +281,29 @@ public class GameDataTests
     }
 
     [Fact]
+    public void A_locations_marker_reference_is_read_renumbered_and_replaced_by_a_later_plugin()
+    {
+        // UESP, LCTN: MNAM is the "World Location Marker Ref", a REFR form ID.
+        var skyrim = new Plugin().Record("TES4", 0, Header(), flags: 0x1)
+            .Group("LCTN", g => g
+                .Record("LCTN", 0x00018A5D, [.. Named("BleakFallsBarrowLocation", Z("Bleak Falls Barrow")), .. Field("MNAM", U32(0x0001620C))])
+                .Record("LCTN", 0x00018A5E, [.. Named("Embershard", Z("Embershard")), .. Field("MNAM", U32(0x0001620F))])
+                .Record("LCTN", 0x00018A5F, [.. Named("Short", Z("Short")), .. Field("MNAM", [1, 2])])) // too short: no marker
+            .Bytes();
+        var update = new Plugin().Record("TES4", 0, Header("Skyrim.esm"), flags: 0x1)
+            .Group("LCTN", g => g
+                .Record("LCTN", 0x00018A5E, Named("Embershard", Z("Embershard"))) // the override has no marker
+                .Record("LCTN", 0x01000200, [.. Named("NewPlace", Z("New Place")), .. Field("MNAM", U32(0x01000123))]))
+            .Bytes();
+        var names = PluginFormNames.Load(["Skyrim.esm", "Update.esm"], [], new Files(new() { ["Skyrim.esm"] = skyrim, ["Update.esm"] = update }));
+
+        Assert.Equal(0x0001620Cu, names.LocationMarker(0x00018A5D));
+        Assert.Null(names.LocationMarker(0x00018A5E));
+        Assert.Null(names.LocationMarker(0x00018A5F));
+        Assert.Equal(0x01000123u, names.LocationMarker(0x01000200));
+    }
+
+    [Fact]
     public void Map_markers_are_renumbered_and_a_later_plugin_moves_them()
     {
         var skyrim = World(new Plugin().Record("TES4", 0, Header(), flags: 0x1 | 0x80), 0x0000003C,

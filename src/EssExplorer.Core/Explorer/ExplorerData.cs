@@ -217,11 +217,12 @@ public sealed class ExplorerData
             }
         }
 
-        var cleared = byType.GetValueOrDefault("LCTN", [])
+        var clearedForms = byType.GetValueOrDefault("LCTN", [])
             .Where(cf => (cf.ChangeFlags & CHANGE_LOCATION_CLEARED) != 0)
-            .Select(cf => Nm(cf.FormId))
-            .Order(StringComparer.Ordinal)
+            .OrderBy(cf => Nm(cf.FormId), StringComparer.Ordinal)
+            .ThenBy(cf => cf.FormId)
             .ToList();
+        var cleared = clearedForms.Select(cf => Nm(cf.FormId)).ToList();
         var playerBase = data["player_base"] as Record;
         var factions = (playerBase?.Get("data") as Record)?.Get("factions") as List<object?> ?? [];
 
@@ -249,6 +250,7 @@ public sealed class ExplorerData
                 .Select(cf => new BookRead(Py.Hex(cf.FormId), Nm(cf.FormId), (cf.ChangeFlags & CHANGE_BOOK_TEACHES) != 0))
                 .OrderBy(b => b.Name, StringComparer.Ordinal)],
             LocationsCleared = cleared,
+            LocationsClearedIds = [.. clearedForms.Select(cf => Py.Hex(cf.FormId))],
             WordWallsInferred = [.. cleared.Where(ExplorerTables.WordWalls.ContainsKey).Select(l => new WordWall(l, ExplorerTables.WordWalls[l]))],
 
             // HEURISTIC: WOOP bodies; byte 2 non-zero read as "unlocked"

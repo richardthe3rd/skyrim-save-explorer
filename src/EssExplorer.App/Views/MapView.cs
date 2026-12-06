@@ -11,7 +11,8 @@ namespace EssExplorer.App.Views;
 /// Draws the Map tab: an optional picture, gridlines every 10 cells, map markers, the save trail and
 /// this save's position, scaled to fit with north up. Colours come from theme resources (MapMarkerBrush,
 /// MapTrailBrush in App.axaml, a validated blue and orange pair); marks also differ by shape, so colour is
-/// never the only cue: markers are circles (hollow when not shown), saves are squares, this save a cross.
+/// never the only cue: markers are circles (hollow when not shown, ringed when the location is cleared), saves are squares, this save a
+/// cross, and the marker picked on the World tab a thick orange ring.
 /// </summary>
 public sealed class MapView : Control
 {
@@ -111,6 +112,19 @@ public sealed class MapView : Control
                         context.DrawEllipse(null, outline, c, 4, 4);
                         break;
                 }
+
+                if (m.Cleared is not null)
+                {
+                    // A cleared location's marker: a ring around the dot, so the cue is shape as well as colour.
+                    context.DrawEllipse(null, outline, c, 8, 8);
+                }
+            }
+
+            if (map.Selected is { } picked && Visible(map).Contains(picked))
+            {
+                var c = f.P(picked.X, picked.Y);
+                context.DrawEllipse(null, new Pen(background, 5), c, 13, 13);
+                context.DrawEllipse(null, new Pen(trail, 3), c, 13, 13);
             }
 
             if (map.Here is { } here)
@@ -139,7 +153,8 @@ public sealed class MapView : Control
     }
 
     private static IEnumerable<MapMarker> Visible(MapViewModel map) =>
-        map.Markers.Where(m => m.Flag switch { 3 => map.ShowDiscovered, 1 => map.ShowSeen, _ => map.ShowHidden });
+        map.Markers.Where(m => m.Flag switch { 3 => map.ShowDiscovered, 1 => map.ShowSeen, _ => map.ShowHidden }
+            && (!map.OnlyCleared || m.Cleared is not null));
 
     private string? Describe(Point at)
     {

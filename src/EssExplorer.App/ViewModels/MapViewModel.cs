@@ -13,8 +13,15 @@ namespace EssExplorer.App.ViewModels;
 /// </summary>
 public sealed record MapMarker(string Id, double X, double Y, long Flag, string? Name = null, bool FromGameFiles = false)
 {
+    /// <summary>The cleared location this marker stands for, if one was matched (see <see cref="MapViewModel"/>).</summary>
+    public string? Cleared { get; init; }
+
+    /// <summary>The cleared location was matched by name, not through the location record: inferred.</summary>
+    public bool ClearedByName { get; init; }
+
     public string Describe() =>
         $"{(Name is null || Name == Id ? $"Marker {Id}" : Name)}: {Flag switch { 3 => "discovered", 1 => "seen on the map only", _ => "not shown" }}" +
+        (Cleared is null ? "" : ClearedByName ? ", cleared (matched by name, inferred)" : ", cleared") +
         (FromGameFiles ? " (position from the game's files)" : "");
 }
 
@@ -189,7 +196,7 @@ public sealed partial class MapViewModel : ObservableObject
         Timeline = timeline;
         Image = image;
         var all = record.MapMarkersInferred;
-        Markers = [.. all.Select(m => Locate(m, placed)).OfType<MapMarker>()];
+        Markers = MarkCleared(record, [.. all.Select(m => Locate(m, placed)).OfType<MapMarker>()], placed);
         Here = WorldPosition(record);
         var discovered = all.Count(m => m.Flag == 3);
         var fromSave = Markers.Where(m => !m.FromGameFiles).ToList();
@@ -197,6 +204,7 @@ public sealed partial class MapViewModel : ObservableObject
         Summary = $"{fromSave.Count(m => m.Flag == 3)} of {discovered} discovered markers carry a position in the save, " +
             $"{fromSave.Count(m => m.Flag == 1)} seen only, {fromSave.Count(m => m.Flag == 0)} not shown. " +
             (fromFiles > 0 ? $"{fromFiles} more are placed from the game's files. " : "") +
+            (Markers.Count(m => m.Cleared is not null) is var cleared and > 0 ? $"{cleared} of {record.LocationsCleared.Count} cleared locations are ringed. " : "") +
             (Here is null ? "This save was made indoors or outside Skyrim's main world, so it has no map position." : "The cross marks where this save was made.");
         Trail = BuildTrail();
     }
@@ -218,12 +226,63 @@ public sealed partial class MapViewModel : ObservableObject
             : null;
     }
 
+    /// <summary>
+    /// Match each cleared location to a plotted map marker. First through the location record's world location
+    /// marker (MNAM, from the game's files): exact when it is a map marker, which UESP does not promise. Otherwise
+    /// by the marker's name being the location's name, which is inferred and marked so.
+    /// </summary>
+    private static List<MapMarker> MarkCleared(ExplorerRecord record, List<MapMarker> markers, IMapMarkers? placed)
+    {
+        var byId = markers.Select((m, i) => (m.Id, i)).ToDictionary(x => x.Id, x => x.i, StringComparer.Ordinal);
+        var byName = markers.Select((m, i) => (m.Name, i)).Where(x => x.Name is not null && !Formats.HasNoName(x.Name))
+            .GroupBy(x => x.Name!, StringComparer.Ordinal).Where(g => g.Count() == 1)
+            .ToDictionary(g => g.Key, g => g.Single().i, StringComparer.Ordinal);
+        var ids = record.LocationsClearedIds;
+        for (var n = 0; n < record.LocationsCleared.Count; n++)
+        {
+            var name = record.LocationsCleared[n];
+            var viaRecord = n < ids.Count && placed is not null
+                && uint.TryParse(ids[n], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var location)
+                && placed.LocationMarker(location) is { } refId
+                && byId.TryGetValue(refId.ToString("X8", CultureInfo.InvariantCulture), out var i) ? i : (int?)null;
+            if (viaRecord is { } r)
+            {
+                markers[r] = markers[r] with { Cleared = name, ClearedByName = false };
+            }
+            else if (byName.TryGetValue(name, out var j) && markers[j].Cleared is null)
+            {
+                markers[j] = markers[j] with { Cleared = name, ClearedByName = true };
+            }
+        }
+
+        return markers;
+    }
+
+    /// <summary>The plotted marker of the cleared location <paramref name="name"/>, if one was matched.</summary>
+    public MapMarker? ClearedMarker(string name) => Markers.FirstOrDefault(m => m.Cleared == name);
+
+    /// <summary>Show <paramref name="marker"/> (from the World tab): it is drawn ringed and its filter turned on.</summary>
+    public void Show(MapMarker marker)
+    {
+        ArgumentNullException.ThrowIfNull(marker);
+        switch (marker.Flag)
+        {
+            case 3: ShowDiscovered = true; break;
+            case 1: ShowSeen = true; break;
+            default: ShowHidden = true; break;
+        }
+
+        OnlyCleared = OnlyCleared && marker.Cleared is not null;
+        Selected = marker;
+    }
+
     public static string Help =>
         "World positions from the save, north up, gridlines every 10 cells. Only some markers store a position; " +
         "when the game's Data folder is known, the others are placed where the game's files put them. What each " +
         "marker flag means is inferred. Squares joined by a dashed line are where each of the " +
-        "character's saves was made outdoors, in order of play time (read with the Timeline). Cleared dungeons " +
-        "are not plotted: the save stores no position for them. Hover a mark for details.";
+        "character's saves was made outdoors, in order of play time (read with the Timeline). A ring marks the map " +
+        "marker of a cleared location: matched through the location's record in the game's files, or else by name " +
+        "(inferred), so it needs the Data folder. Hover a mark for details.";
 
     public static string ImageHelp =>
         "No map picture ships with the app. Choose one you have, such as a screenshot of the in-game map, then use " +
@@ -258,6 +317,19 @@ public sealed partial class MapViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool ShowTrail { get; set; } = true;
+
+    /// <summary>Only the markers of cleared locations.</summary>
+    [ObservableProperty]
+    public partial bool OnlyCleared { get; set; }
+
+    /// <summary>The marker picked on the World tab, drawn with a ring.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedText))]
+    public partial MapMarker? Selected { get; set; }
+
+    public string SelectedText => Selected is { } m ? $"Showing {m.Cleared ?? m.Name ?? m.Id}." : "";
+
+    public bool HasCleared => Markers.Any(m => m.Cleared is not null);
 
     /// <summary>The save's position when it was made outdoors in <see cref="Tamriel"/>.</summary>
     public static (double X, double Y)? WorldPosition(ExplorerRecord record)

@@ -42,6 +42,12 @@ public readonly record struct NamedRecord(string Type, uint FormId, string? Edit
     /// record order (see <see cref="PluginFile.ReadNames"/>).
     /// </summary>
     public IReadOnlyList<uint> Effects { get; init; } = [];
+
+    /// <summary>
+    /// A location's world location marker (LCTN records only): the MNAM field, a REFR form ID as written in the
+    /// plugin (UESP, LCTN: "World Location Marker Ref"). UESP does not say it is the location's map marker.
+    /// </summary>
+    public uint? LocationMarker { get; init; }
 }
 
 /// <summary>A map marker's position in a world. <see cref="World"/> is the WRLD form ID as written in the plugin.</summary>
@@ -183,8 +189,14 @@ public static class PluginFile
             List<QuestObjective>? objectives = null;
             byte[]? itemData = null, enit = null;
             List<uint>? effects = null;
+            uint? locationMarker = null;
             foreach (var (field, value) in Fields(data, type))
             {
+                if (type == "LCTN" && field == "MNAM" && value.Length >= 4)
+                {
+                    locationMarker = BinaryPrimitives.ReadUInt32LittleEndian(value);
+                }
+
                 if (field == "DATA")
                 {
                     itemData = value;
@@ -221,6 +233,7 @@ public static class PluginFile
                     Objectives = objectives ?? [],
                     Item = itemData is null ? null : ItemData(type, itemData, enit),
                     Effects = effects ?? [],
+                    LocationMarker = locationMarker,
                 });
             }
         }

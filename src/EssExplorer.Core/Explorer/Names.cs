@@ -29,6 +29,12 @@ public interface IMapMarkers
     /// <paramref name="refId"/> (a load-order form ID), as placed in the game's files; null if unknown.
     /// </summary>
     (uint World, double X, double Y)? MarkerPosition(uint refId);
+
+    /// <summary>
+    /// The world location marker reference (load-order form ID) of location <paramref name="locationId"/>
+    /// (an LCTN's MNAM field); null if unknown.
+    /// </summary>
+    uint? LocationMarker(uint locationId);
 }
 
 /// <summary>The groups the game's inventory shows items in, in its order.</summary>

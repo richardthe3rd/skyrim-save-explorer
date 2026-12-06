@@ -124,6 +124,11 @@ From a review of whether the app looks like a modern native app (Richard, 5 Dec)
 - [x] The details heading repeated the character button; gone, with Race in the facts and "Show in folder" in the
       File menu and the save's context menu.
 - [ ] Empty states sit in the top-left corner of an empty page.
+- [x] The World tab's cleared locations and map markers were not linked to the Map (Richard, 5 Dec). With the Data
+      folder, a cleared location is matched to its map marker through the location record's marker reference (LCTN
+      MNAM), or else by the same name (inferred). The World tab shows a map button beside each matched place, which
+      opens the Map with that marker ringed; the Map rings every cleared location's marker and can show only those.
+      Without the Data folder nothing matches, since the save holds neither marker names nor most positions.
 
 ## Screenshots
 
