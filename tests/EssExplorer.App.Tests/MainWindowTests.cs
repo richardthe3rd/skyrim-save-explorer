@@ -189,6 +189,34 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public async Task Empty_lists_say_why_and_the_journal_offers_every_quest_without_names()
+    {
+        var (window, vm) = await Ui.OpenAsync(Ui.TestSaves);
+        var d = vm.Details!;
+        Ui.SelectTab(window, "Quests");
+
+        // No Data folder, so no quest names: the journal is empty, says why, and offers every record instead.
+        Assert.Empty(d.Quests);
+        Assert.Equal("The journal needs quest names", d.QuestsEmpty?.Title);
+        Assert.True(d.CanShowAllQuests);
+        Assert.True(Ui.Find<StackPanel>(window, "QuestsEmptyPanel").IsVisible);
+        Ui.Find<Button>(window, "ShowAllQuestsButton").Command!.Execute(null);
+        Ui.Settle();
+        Assert.NotEmpty(d.Quests);
+        Assert.Null(d.QuestsEmpty);
+        Assert.False(Ui.Find<StackPanel>(window, "QuestsEmptyPanel").IsVisible);
+
+        // A search that finds nothing says so, and offers nothing else.
+        d.QuestSearch = "no such quest";
+        Assert.Equal("No matches", d.QuestsEmpty?.Title);
+        Assert.False(d.CanShowAllQuests);
+        d.InventorySearch = "no such item";
+        Assert.Equal("No matches", d.InventoryEmpty?.Title);
+        d.StatSearch = "no such statistic";
+        Assert.Equal("No matches", d.StatsEmpty?.Title);
+    }
+
+    [AvaloniaFact]
     public async Task Quests_and_books_sort_by_a_clicked_column()
     {
         var (_, vm) = await Ui.OpenAsync(Ui.TestSaves);

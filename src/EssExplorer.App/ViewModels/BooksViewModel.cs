@@ -59,6 +59,13 @@ public sealed partial class BooksViewModel : ObservableObject
     [ObservableProperty]
     public partial string Note { get; set; } = "";
 
+    /// <summary>Why the list shows nothing; null when it shows something.</summary>
+    [ObservableProperty]
+    public partial EmptyState? Empty { get; private set; }
+
+    /// <summary>What the tab says when the save marks no book as read.</summary>
+    public static EmptyState NoneRead { get; } = new("No books read", "The save marks no book as read.");
+
     partial void OnSearchChanged(string value) => Refresh();
 
     partial void OnSkillBooksOnlyChanged(bool value) => Refresh();
@@ -72,6 +79,9 @@ public sealed partial class BooksViewModel : ObservableObject
             .ToList();
         Formats.Replace(Rows, Sort(rows));
         Note = $"{rows.Count} shown";
+        Empty = rows.Count > 0 ? null
+            : q.Length > 0 ? EmptyState.NoMatch(q)
+            : new EmptyState("No skill books", "None of the books read in this save is a skill book.");
     }
 
     private void OnSort(SortColumn column)

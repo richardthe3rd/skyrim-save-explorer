@@ -4,7 +4,8 @@
              x:Class="EssExplorer.App.Views.BooksTab"
              x:DataType="vm:BooksViewModel">
   <Panel>
-    <TextBlock x:Name="NoBooksText" Classes="muted" Text="No books read in this save." IsVisible="{Binding !HasAny}" Margin="0,12" />
+    <ContentControl x:Name="NoBooksText" Content="{x:Static vm:BooksViewModel.NoneRead}" ContentTemplate="{StaticResource EmptyStateTemplate}"
+                    IsVisible="{Binding !HasAny}" />
     <DockPanel Margin="0,8" IsVisible="{Binding HasAny}">
       <WrapPanel DockPanel.Dock="Top" Classes="toolbar">
         <TextBox x:Name="BookSearchBox" Text="{Binding Search}" PlaceholderText="Search books or form IDs" Width="280"
@@ -21,6 +22,8 @@
         <ContentControl Grid.Column="1" Content="{Binding TitleColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
         <ContentControl Grid.Column="2" Content="{Binding FormIdColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
       </Grid>
+      <ContentControl DockPanel.Dock="Top" Content="{Binding Empty}" ContentTemplate="{StaticResource EmptyStateTemplate}"
+                      IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalAlignment="Left" Width="640" />
       <ListBox x:Name="BookList" Classes="table" ItemsSource="{Binding Rows}" AutomationProperties.Name="Books read" HorizontalAlignment="Left" Width="640">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:BookRow">

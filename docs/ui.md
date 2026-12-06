@@ -130,7 +130,10 @@ From a review of whether the app looks like a modern native app (Richard, 5 Dec)
 - [x] Ten text tabs; a left navigation pane with icons (Richard chose this, 5 Dec), and Ctrl+Tab.
 - [x] The details heading repeated the character button; gone, with Race in the facts and "Show in folder" in the
       File menu and the save's context menu.
-- [ ] Empty states sit in the top-left corner of an empty page.
+- [x] Empty states sat in the top-left corner of an empty page. Now one centred look (`EmptyStateTemplate`): a title and
+      why it is empty, for Changes with nothing to compare, Alchemy, Books, Map, and lists or searches that find nothing.
+      The Quests journal is empty without a Data folder (it needs quest names); it says so and offers every quest record
+      (Richard, 6 Dec).
 - [x] The World tab's cleared locations and map markers were not linked to the Map (Richard, 5 Dec). With the Data
       folder, a cleared location is matched to its map marker through the location record's marker reference (LCTN
       MNAM), or else by the same name (inferred). The World tab shows a map button beside each matched place, which

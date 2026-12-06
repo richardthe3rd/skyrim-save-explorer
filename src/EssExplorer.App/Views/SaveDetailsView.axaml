@@ -138,30 +138,34 @@
                             ToolTip.Tip="Who the item still belongs to: the game's mark for stolen goods" />
             <ContentControl Grid.Column="5" Content="{Binding InventoryFormIdColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
           </Grid>
-          <ListBox x:Name="InventoryList" Classes="table" ItemsSource="{Binding InventoryView}" AutomationProperties.Name="Inventory">
-            <ListBox.DataTemplates>
-              <DataTemplate x:DataType="vm:InventoryGroupRow">
-                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,2" AutomationProperties.Name="{Binding Title}">
-                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                  <TextBlock Text="{Binding Note}" Classes="muted" FontSize="12" VerticalAlignment="Bottom" />
-                </StackPanel>
-              </DataTemplate>
-              <DataTemplate x:DataType="vm:InventoryRow">
-                <Grid ColumnDefinitions="16,*,70,70,80,160,100">
-                  <!-- Worn: a dot in the accent colour before the name, as the game marks equipped items. -->
-                  <Ellipse Width="6" Height="6" Fill="{DynamicResource SystemControlHighlightAccentBrush}" IsVisible="{Binding Worn}"
-                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0"
-                           ToolTip.Tip="Worn" AutomationProperties.Name="Worn" />
-                  <TextBlock Grid.Column="1" Text="{Binding Item}" TextTrimming="CharacterEllipsis" Classes.id="{Binding Unnamed}" Margin="0,0,12,0" />
-                  <TextBlock Grid.Column="2" Text="{Binding Count}" HorizontalAlignment="Right" />
-                  <TextBlock Grid.Column="3" Text="{Binding WeightText}" HorizontalAlignment="Right" />
-                  <TextBlock Grid.Column="4" Text="{Binding ValueText}" HorizontalAlignment="Right" />
-                  <TextBlock Grid.Column="5" Text="{Binding Owner}" TextTrimming="CharacterEllipsis" Classes.id="{Binding OwnerUnnamed}" Margin="12,0,0,0" />
-                  <TextBlock Grid.Column="6" Text="{Binding FormId}" Classes="id" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.DataTemplates>
-          </ListBox>
+          <Panel>
+            <ListBox x:Name="InventoryList" Classes="table" ItemsSource="{Binding InventoryView}" AutomationProperties.Name="Inventory">
+              <ListBox.DataTemplates>
+                <DataTemplate x:DataType="vm:InventoryGroupRow">
+                  <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,2" AutomationProperties.Name="{Binding Title}">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Note}" Classes="muted" FontSize="12" VerticalAlignment="Bottom" />
+                  </StackPanel>
+                </DataTemplate>
+                <DataTemplate x:DataType="vm:InventoryRow">
+                  <Grid ColumnDefinitions="16,*,70,70,80,160,100">
+                    <!-- Worn: a dot in the accent colour before the name, as the game marks equipped items. -->
+                    <Ellipse Width="6" Height="6" Fill="{DynamicResource SystemControlHighlightAccentBrush}" IsVisible="{Binding Worn}"
+                             HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0"
+                             ToolTip.Tip="Worn" AutomationProperties.Name="Worn" />
+                    <TextBlock Grid.Column="1" Text="{Binding Item}" TextTrimming="CharacterEllipsis" Classes.id="{Binding Unnamed}" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding Count}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Text="{Binding WeightText}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="4" Text="{Binding ValueText}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="5" Text="{Binding Owner}" TextTrimming="CharacterEllipsis" Classes.id="{Binding OwnerUnnamed}" Margin="12,0,0,0" />
+                    <TextBlock Grid.Column="6" Text="{Binding FormId}" Classes="id" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.DataTemplates>
+            </ListBox>
+            <ContentControl Content="{Binding InventoryEmpty}" ContentTemplate="{StaticResource EmptyStateTemplate}"
+                            IsVisible="{Binding InventoryEmpty, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </Panel>
         </DockPanel>
       </TabItem>
       <TabItem Header="Quests" Tag="{StaticResource NavQuestsIcon}" AutomationProperties.Name="Quests">
@@ -185,23 +189,31 @@
                             HorizontalAlignment="Right" ToolTip.Tip="Stages marked done, out of the stages the save records for this quest" />
             <ContentControl Grid.Column="4" Content="{Binding QuestFormIdColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" Margin="12,0,0,0" />
           </Grid>
-          <ListBox x:Name="QuestList" Classes="table" ItemsSource="{Binding Quests}" AutomationProperties.Name="Quests">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:QuestRow">
-                <Grid ColumnDefinitions="*,100,120,130,100">
-                  <StackPanel Margin="0,0,12,0">
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="muted" Text="{Binding Objectives}" IsVisible="{Binding HasObjectives}" TextWrapping="Wrap"
-                               Margin="12,2,0,0" ToolTip.Tip="Objectives the save records, with their state (inferred)" />
-                  </StackPanel>
-                  <TextBlock Grid.Column="1" Text="{Binding State}" />
-                  <TextBlock Grid.Column="2" Text="{Binding HighestStage}" HorizontalAlignment="Right" />
-                  <TextBlock Grid.Column="3" Text="{Binding StagesDone}" HorizontalAlignment="Right" />
-                  <TextBlock Grid.Column="4" Text="{Binding FormId}" Classes="id" Margin="12,0,0,0" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+          <Panel>
+            <ListBox x:Name="QuestList" Classes="table" ItemsSource="{Binding Quests}" AutomationProperties.Name="Quests">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:QuestRow">
+                  <Grid ColumnDefinitions="*,100,120,130,100">
+                    <StackPanel Margin="0,0,12,0">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" Text="{Binding Objectives}" IsVisible="{Binding HasObjectives}" TextWrapping="Wrap"
+                                 Margin="12,2,0,0" ToolTip.Tip="Objectives the save records, with their state (inferred)" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding State}" />
+                    <TextBlock Grid.Column="2" Text="{Binding HighestStage}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Text="{Binding StagesDone}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="4" Text="{Binding FormId}" Classes="id" Margin="12,0,0,0" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel x:Name="QuestsEmptyPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4"
+                        IsVisible="{Binding QuestsEmpty, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <ContentControl Content="{Binding QuestsEmpty}" ContentTemplate="{StaticResource EmptyStateTemplate}" />
+              <Button x:Name="ShowAllQuestsButton" Content="Show every quest record" HorizontalAlignment="Center"
+                      Command="{Binding ShowAllQuestsCommand}" IsVisible="{Binding CanShowAllQuests}" />
+            </StackPanel>
+          </Panel>
         </DockPanel>
       </TabItem>
       <TabItem Header="Alchemy" Tag="{StaticResource NavAlchemyIcon}" AutomationProperties.Name="Alchemy">
@@ -221,32 +233,36 @@
           <TextBox DockPanel.Dock="Top" Text="{Binding StatSearch}" PlaceholderText="Search statistics" Width="280" HorizontalAlignment="Left"
                    AutomationProperties.Name="Search statistics" />
           <!-- The game's categories side by side, so the tab uses the width instead of one long column. -->
-          <ScrollViewer Margin="0,8,0,0" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Stats}" AutomationProperties.Name="Statistics">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal" ItemSpacing="24" LineSpacing="16" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:StatGroup">
-                  <StackPanel Width="340" AutomationProperties.Name="{Binding Title}">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="12,0,0,4" />
-                    <ItemsControl ItemsSource="{Binding Rows}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:LabelValue">
-                          <Grid ColumnDefinitions="*,90" Margin="12,3">
-                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
-                            <TextBlock Grid.Column="1" Text="{Binding Value}" HorizontalAlignment="Right" />
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
+          <Panel>
+            <ScrollViewer Margin="0,8,0,0" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding Stats}" AutomationProperties.Name="Statistics">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="24" LineSpacing="16" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StatGroup">
+                    <StackPanel Width="340" AutomationProperties.Name="{Binding Title}">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="12,0,0,4" />
+                      <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:LabelValue">
+                            <Grid ColumnDefinitions="*,90" Margin="12,3">
+                              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
+                              <TextBlock Grid.Column="1" Text="{Binding Value}" HorizontalAlignment="Right" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <ContentControl Content="{Binding StatsEmpty}" ContentTemplate="{StaticResource EmptyStateTemplate}"
+                            IsVisible="{Binding StatsEmpty, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </Panel>
         </DockPanel>
       </TabItem>
     </TabControl>

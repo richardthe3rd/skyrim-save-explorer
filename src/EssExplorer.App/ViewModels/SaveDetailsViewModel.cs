@@ -2,10 +2,18 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using EssExplorer.Core.Explorer;
 using EssExplorer.Core.GameData;
 
 namespace EssExplorer.App.ViewModels;
+
+/// <summary>What an empty page or list says instead of nothing: why it is empty, and what to do about it if anything.</summary>
+public sealed record EmptyState(string Title, string Text)
+{
+    /// <summary>A search found nothing.</summary>
+    public static EmptyState NoMatch(string search) => new("No matches", $"Nothing matches \u201c{search}\u201d.");
+}
 
 /// <summary>A label and its value; <see cref="Inferred"/> shows the inferred mark after the label.</summary>
 public sealed record LabelValue(string Label, string Value, bool Inferred = false);
@@ -320,6 +328,25 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatSearch { get; set; } = "";
 
+    /// <summary>Why the inventory list shows nothing; null when it shows something.</summary>
+    [ObservableProperty]
+    public partial EmptyState? InventoryEmpty { get; private set; }
+
+    /// <summary>Why the quest list shows nothing; null when it shows something.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanShowAllQuests))]
+    public partial EmptyState? QuestsEmpty { get; private set; }
+
+    /// <summary>The journal is empty only because no quest has a name: offer every quest record instead.</summary>
+    public bool CanShowAllQuests => QuestsEmpty is not null && QuestFilter == QuestFilters[0] && QuestSearch.Trim().Length == 0 && allQuests.Count > 0;
+
+    [RelayCommand]
+    private void ShowAllQuests() => QuestFilter = QuestFilters[^1];
+
+    /// <summary>Why the statistics show nothing; null when they show something.</summary>
+    [ObservableProperty]
+    public partial EmptyState? StatsEmpty { get; private set; }
+
     partial void OnSelectedOwnerChanged(Owner? value) => RefreshInventory();
 
     partial void OnInventorySearchChanged(string value) => RefreshInventory();
@@ -448,6 +475,9 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         Formats.Replace(InventoryView, [.. grouped.SelectMany(g => g.Cast<object>().Prepend(GroupRow(g.Key, [.. g])))]);
         var owned = stacks.Count(x => x.Owner.Length > 0);
         InventoryNote = $"{rows.Count} of {stacks.Count} items" + (owned > 0 ? $", {owned} owned by someone else" : "");
+        InventoryEmpty = rows.Count > 0 ? null
+            : q.Length > 0 ? EmptyState.NoMatch(q)
+            : new EmptyState("Nothing carried", owner == PlayerKey ? "The save lists no items for the player." : "The save stores no items for this follower.");
     }
 
     /// <summary>
@@ -507,6 +537,13 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
             }));
         Formats.Replace(Quests, rows);
         QuestNote = $"{rows.Count} shown of {allQuests.Count} quest records";
+        QuestsEmpty = rows.Count > 0 ? null
+            : q.Length > 0 ? EmptyState.NoMatch(q)
+            : allQuests.Count == 0 ? new EmptyState("No quests", "The save holds no quest records.")
+            : filter == 0 && !allQuests.Any(x => Formats.IsNamedQuest(x.Name))
+                ? new EmptyState("The journal needs quest names", "The journal lists quests by their names, which come from the game's Data folder. Without it, every quest record is still in the save, shown by form ID.")
+                : new EmptyState("No quests here", $"No quest in the save is {(filter == 1 ? "running" : filter == 2 ? "completed" : "in the journal")}.");
+        OnPropertyChanged(nameof(CanShowAllQuests));
     }
 
     private void RefreshStats()
@@ -517,6 +554,9 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
             .GroupBy(s => s.Group)
             .OrderBy(g => Array.IndexOf(StatCategories, g.Key) is var i and >= 0 ? i : StatCategories.Length)
             .Select(g => new StatGroup(g.Key, [.. g.Select(s => s.Row)])));
+        StatsEmpty = Stats.Count > 0 ? null
+            : q.Length > 0 ? EmptyState.NoMatch(q)
+            : new EmptyState("No statistics", "Every statistic in the save is zero.");
     }
 
     /// <summary>The categories of the game's General Stats menu, by the number the save stores (UESP, Misc Stats).

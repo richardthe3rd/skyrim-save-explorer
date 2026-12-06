@@ -17,8 +17,8 @@
     </Style>
   </UserControl.Styles>
   <Panel>
-    <TextBlock x:Name="NoAlchemyText" Classes="muted" Text="No ingredient effects learned or items made in this save." Margin="0,12"
-               IsVisible="{Binding IsEmpty}" />
+    <ContentControl x:Name="NoAlchemyText" Content="{x:Static vm:AlchemyViewModel.Nothing}" ContentTemplate="{StaticResource EmptyStateTemplate}"
+                    IsVisible="{Binding IsEmpty}" />
     <!-- Player-made items folded above the ingredients, so the effect chips get the pane's width. -->
     <DockPanel Margin="0,8">
       <Expander x:Name="MadeSection" DockPanel.Dock="Top" IsVisible="{Binding HasMade}" HorizontalAlignment="Stretch" Padding="12,6"

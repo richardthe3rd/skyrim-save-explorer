@@ -80,7 +80,7 @@ public class ExplorerTabsTests
         // A combo box clearing its selection means no filter.
         alchemy.EffectFilter = null!;
         Assert.Equal(all, alchemy.Rows.Count);
-        Assert.False(Ui.Find<TextBlock>(window, "NoAlchemyText").IsVisible);
+        Assert.False(Ui.Find<ContentControl>(window, "NoAlchemyText").IsVisible);
 
         // The chips carry their state in their automation name, so keyboard users must reach them.
         Ui.Settle();
@@ -99,9 +99,9 @@ public class ExplorerTabsTests
         Ui.Settle();
 
         Ui.SelectTab(window, "Alchemy");
-        Assert.True(Ui.Find<TextBlock>(window, "NoAlchemyText").IsVisible);
+        Assert.True(Ui.Find<ContentControl>(window, "NoAlchemyText").IsVisible);
         Ui.SelectTab(window, "Books");
-        Assert.True(Ui.Find<TextBlock>(window, "NoBooksText").IsVisible);
+        Assert.True(Ui.Find<ContentControl>(window, "NoBooksText").IsVisible);
         Ui.SelectTab(window, "World");
         Assert.False(Ui.Find<StackPanel>(window, "ClearedSection").IsVisible);
         Assert.False(Ui.Find<StackPanel>(window, "CrimeSection").IsVisible);

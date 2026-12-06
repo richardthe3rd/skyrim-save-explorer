@@ -40,6 +40,9 @@ public sealed class ChangesViewModel
 
     public string Note { get; }
 
+    /// <summary>Nothing was compared (no earlier save, still reading, or it failed): the note is the whole page.</summary>
+    public EmptyState? Empty => Blocks.Count > 0 ? null : new EmptyState(Note.StartsWith("Reading", StringComparison.Ordinal) ? "Comparing…" : "Nothing to compare", Note);
+
     public IReadOnlyList<ChangeBlock> Blocks { get; }
 
     public static string Help =>
