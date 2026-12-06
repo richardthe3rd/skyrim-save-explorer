@@ -107,7 +107,9 @@ From a review of whether the app looks like a modern native app (Richard, 5 Dec)
       screen-reader name "Inferred"), explained once in the status bar (Richard, 6 Dec). Tooltips and help text still
       say "inferred" in words.
 - [x] "+N without a name" expanders are heavier than what they hide; a disclosure link with a chevron.
-- [ ] The status bar says the Data folder is missing three times and shows the full path.
+- [x] The status bar said the Data folder was missing three times and showed the full path. Now once, as the link
+      "No game Data folder: choose…" whose tooltip says what is missing without it; the saves folder by name, full path
+      in its tooltip (Richard, 6 Dec).
 - [x] Stats was a grey slab across the window; tables sit on the surface. Stats was then one long column; it is now
       grouped in the game's categories (category numbers from the save, names from UESP's Misc Stats page) and the
       groups wrap side by side (Richard, 5 Dec).
