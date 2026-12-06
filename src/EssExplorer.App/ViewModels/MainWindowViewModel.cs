@@ -249,9 +249,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         loggedNoDataFolder = data is null;
 
         var saves = catalog.Characters.Sum(c => c.Saves.Count);
-        Status = $"{Characters.Count} character{(Characters.Count == 1 ? "" : "s")}, {saves} save{(saves == 1 ? "" : "s")} in {folder}"
-            + (catalog.Unreadable.Count > 0 ? $" ({catalog.Unreadable.Count} unreadable)" : "")
-            + $". Game data: {DataFolder ?? "not found"}.";
+        // The folder's name only; its full path is the status text's tooltip. Whether the Data folder was found is said
+        // once, beside it (the names status, or the link to choose one), not here as well.
+        Status = $"{Characters.Count} character{(Characters.Count == 1 ? "" : "s")}, {saves} save{(saves == 1 ? "" : "s")} in {FolderName(folder)}"
+            + (catalog.Unreadable.Count > 0 ? $" ({catalog.Unreadable.Count} unreadable)" : "");
         OnPropertyChanged(nameof(Placeholder));
         OnPropertyChanged(nameof(CharacterButtonText));
         preferredSave = previousSave; // keep the save shown, if the folder still holds it
@@ -368,11 +369,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool HasNamesStatus => NamesStatus.Length > 0;
 
+    /// <summary>The last part of a folder's path ("Saves"), or the path itself for a root.</summary>
+    internal static string FolderName(string folder) =>
+        System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(folder)) is { Length: > 0 } name ? name : folder;
+
+    /// <summary>What the status bar's link to choose the Data folder leaves out, as its tooltip.</summary>
+    public static string DataFolderHelp =>
+        "No game Data folder was found. Without it there are no item, quest or place names, no item weights or values, " +
+        "and most map markers have no position.";
+
+    // Without a Data folder the status bar's link says so; the names status is then empty, so it is not said twice.
     private static (string Status, string? Problems) DescribeNames(LoadedSave save)
     {
         if (save.Game is not { } game)
         {
-            return ("Names: none (no game Data folder)", null);
+            return ("", null);
         }
 
         var total = save.Plugins.Count + save.LightPlugins.Count;

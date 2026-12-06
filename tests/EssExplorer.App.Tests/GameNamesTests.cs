@@ -58,7 +58,11 @@ public class GameNamesTests
     public async Task Choosing_a_Data_folder_names_the_shown_save_again()
     {
         var (window, vm) = await Ui.OpenAsync(Ui.TestSaves);
-        Assert.Equal("Names: none (no game Data folder)", Ui.Find<Avalonia.Controls.TextBlock>(window, "NamesStatusText").Text);
+        Assert.False(Ui.Find<Avalonia.Controls.TextBlock>(window, "NamesStatusText").IsVisible); // the link says it instead
+        Assert.True(Ui.Find<Avalonia.Controls.HyperlinkButton>(window, "ChooseDataLink").IsVisible);
+        // The saves folder by name, with no second word on the Data folder; the full path is the tooltip.
+        Assert.EndsWith($"in {Path.GetFileName(Ui.TestSaves.TrimEnd('/', '\\'))}", vm.Status, StringComparison.Ordinal);
+        Assert.Equal(vm.SavesFolder, Avalonia.Controls.ToolTip.GetTip(Ui.Find<Avalonia.Controls.TextBlock>(window, "StatusText")));
 
         using var data = new TempDir();
         await File.WriteAllBytesAsync(data.File("Skyrim.esm"), Plugin(0x0000000F, "MISC", "Septim"), TestContext.Current.CancellationToken);
@@ -95,7 +99,8 @@ public class GameNamesTests
         var vm = new MainWindowViewModel(new AppSettings(), locator);
         await vm.RefreshAsync();
         await vm.PendingLoad;
-        Assert.Equal("Names: none (no game Data folder)", vm.NamesStatus);
+        Assert.Equal("", vm.NamesStatus);
+        Assert.True(vm.DataFolderMissing);
 
         locator.Data = data.Path; // the game was installed, then Refresh
         await vm.RefreshAsync();
