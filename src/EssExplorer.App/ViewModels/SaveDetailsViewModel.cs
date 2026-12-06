@@ -2,10 +2,18 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using EssExplorer.Core.Explorer;
 using EssExplorer.Core.GameData;
 
 namespace EssExplorer.App.ViewModels;
+
+/// <summary>What an empty page or list says instead of nothing: why it is empty, and what to do about it if anything.</summary>
+public sealed record EmptyState(string Title, string Text)
+{
+    /// <summary>A search found nothing.</summary>
+    public static EmptyState NoMatch(string search) => new("No matches", $"Nothing matches \u201c{search}\u201d.");
+}
 
 /// <summary>A label and its value; <see cref="Inferred"/> shows the inferred mark after the label.</summary>
 public sealed record LabelValue(string Label, string Value, bool Inferred = false);
@@ -79,6 +87,12 @@ public sealed record QuestRow(string Name, string State, string HighestStage, st
     public string Objectives { get; init; } = "";
 
     public bool HasObjectives => Objectives.Length > 0;
+
+    /// <summary>The furthest stage as a number, for sorting; -1 when none is done.</summary>
+    public long StageMaxValue { get; init; } = -1;
+
+    /// <summary>The stages done, for sorting.</summary>
+    public int StagesDoneCount { get; init; }
 }
 
 public sealed record Owner(string Key, string Name);
@@ -128,6 +142,11 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         InventoryFormIdColumn = new SortColumn("Form ID", false, OnInventorySort);
         InventoryWeightColumn = new SortColumn("Weight", true, OnInventorySort);
         InventoryValueColumn = new SortColumn("Value", true, OnInventorySort);
+        QuestNameColumn = new SortColumn("Quest", false, OnQuestSort);
+        QuestStateColumn = new SortColumn("State", false, OnQuestSort);
+        QuestStageColumn = new SortColumn("Furthest stage", true, OnQuestSort);
+        QuestStagesDoneColumn = new SortColumn("Stages done", true, OnQuestSort);
+        QuestFormIdColumn = new SortColumn("Form ID", false, OnQuestSort);
         Owners = [new Owner(PlayerKey, Name), .. Followers().Select(k => new Owner(k, FollowerName(names, k)))];
         SelectedOwner = Owners[0];
         allQuests = [.. BuildQuests(record.Quests, objectives)];
@@ -235,6 +254,47 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
     /// <summary>The inventory as shown: a heading for each of the game's groups, then its items.</summary>
     public ObservableCollection<object> InventoryView { get; } = [];
 
+    public SortColumn QuestNameColumn { get; }
+
+    public SortColumn QuestStateColumn { get; }
+
+    public SortColumn QuestStageColumn { get; }
+
+    public SortColumn QuestStagesDoneColumn { get; }
+
+    public SortColumn QuestFormIdColumn { get; }
+
+    private SortColumn[] QuestColumns => [QuestNameColumn, QuestStateColumn, QuestStageColumn, QuestStagesDoneColumn, QuestFormIdColumn];
+
+    private void OnQuestSort(SortColumn column)
+    {
+        SortColumn.Step(column, QuestColumns);
+        RefreshQuests();
+    }
+
+    private static int StateOrder(string s) => s switch { "running" => 0, "completed" => 1, "failed" => 2, _ => 3 };
+
+    /// <summary>By the column the user chose, then by name; with none chosen, running first, then completed, then by name.</summary>
+    private List<QuestRow> SortQuests(IEnumerable<QuestRow> rows)
+    {
+        var byName = StringComparer.CurrentCultureIgnoreCase;
+        var column = QuestColumns.FirstOrDefault(c => c.Ascending is not null);
+        if (column is null)
+        {
+            return [.. rows.OrderBy(x => StateOrder(x.State)).ThenBy(x => x.Name, byName)];
+        }
+
+        Func<QuestRow, double>? number = column == QuestStateColumn ? x => StateOrder(x.State)
+            : column == QuestStageColumn ? x => x.StageMaxValue
+            : column == QuestStagesDoneColumn ? x => x.StagesDoneCount
+            : null;
+        Func<QuestRow, string> text = column == QuestFormIdColumn ? x => x.FormId : x => x.Name;
+        var sorted = number is not null
+            ? (column.IsDescending ? rows.OrderByDescending(number) : rows.OrderBy(number))
+            : (column.IsDescending ? rows.OrderByDescending(text, byName) : rows.OrderBy(text, byName));
+        return [.. sorted.ThenBy(x => x.Name, byName)];
+    }
+
     private SortColumn[] InventoryColumns =>
         [InventoryItemColumn, InventoryCountColumn, InventoryWeightColumn, InventoryValueColumn, InventoryOwnerColumn, InventoryFormIdColumn];
 
@@ -267,6 +327,25 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatSearch { get; set; } = "";
+
+    /// <summary>Why the inventory list shows nothing; null when it shows something.</summary>
+    [ObservableProperty]
+    public partial EmptyState? InventoryEmpty { get; private set; }
+
+    /// <summary>Why the quest list shows nothing; null when it shows something.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanShowAllQuests))]
+    public partial EmptyState? QuestsEmpty { get; private set; }
+
+    /// <summary>The journal is empty only because no quest has a name: offer every quest record instead.</summary>
+    public bool CanShowAllQuests => QuestsEmpty is not null && QuestFilter == QuestFilters[0] && QuestSearch.Trim().Length == 0 && allQuests.Count > 0;
+
+    [RelayCommand]
+    private void ShowAllQuests() => QuestFilter = QuestFilters[^1];
+
+    /// <summary>Why the statistics show nothing; null when they show something.</summary>
+    [ObservableProperty]
+    public partial EmptyState? StatsEmpty { get; private set; }
 
     partial void OnSelectedOwnerChanged(Owner? value) => RefreshInventory();
 
@@ -396,6 +475,9 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         Formats.Replace(InventoryView, [.. grouped.SelectMany(g => g.Cast<object>().Prepend(GroupRow(g.Key, [.. g])))]);
         var owned = stacks.Count(x => x.Owner.Length > 0);
         InventoryNote = $"{rows.Count} of {stacks.Count} items" + (owned > 0 ? $", {owned} owned by someone else" : "");
+        InventoryEmpty = rows.Count > 0 ? null
+            : q.Length > 0 ? EmptyState.NoMatch(q)
+            : new EmptyState("Nothing carried", owner == PlayerKey ? "The save lists no items for the player." : "The save stores no items for this follower.");
     }
 
     /// <summary>
@@ -433,6 +515,8 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
                 q.Id,
                 journal ? 1 : 0)
             {
+                StageMaxValue = q.StageMax ?? -1,
+                StagesDoneCount = q.StagesDone.Count,
                 Objectives = DescribeObjectives(uint.Parse(q.Id, NumberStyles.HexNumber, CultureInfo.InvariantCulture), q.ObjectivesInferred, objectives),
             };
         }
@@ -442,8 +526,7 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
     {
         var q = QuestSearch.Trim();
         var filter = Array.IndexOf([.. QuestFilters], QuestFilter);
-        static int StateOrder(string s) => s switch { "running" => 0, "completed" => 1, "failed" => 2, _ => 3 };
-        var rows = allQuests
+        var rows = SortQuests(allQuests
             .Where(x => q.Length == 0 || x.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || x.Objectives.Contains(q, StringComparison.OrdinalIgnoreCase) || x.FormId.Contains(q, StringComparison.OrdinalIgnoreCase))
             .Where(x => filter switch
             {
@@ -451,11 +534,16 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
                 1 => x.State == "running",
                 2 => x.State == "completed",
                 _ => true,
-            })
-            .OrderBy(x => StateOrder(x.State)).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+            }));
         Formats.Replace(Quests, rows);
         QuestNote = $"{rows.Count} shown of {allQuests.Count} quest records";
+        QuestsEmpty = rows.Count > 0 ? null
+            : q.Length > 0 ? EmptyState.NoMatch(q)
+            : allQuests.Count == 0 ? new EmptyState("No quests", "The save holds no quest records.")
+            : filter == 0 && !allQuests.Any(x => Formats.IsNamedQuest(x.Name))
+                ? new EmptyState("The journal needs quest names", "The journal lists quests by their names, which come from the game's Data folder. Without it, every quest record is still in the save, shown by form ID.")
+                : new EmptyState("No quests here", $"No quest in the save is {(filter == 1 ? "running" : filter == 2 ? "completed" : "in the journal")}.");
+        OnPropertyChanged(nameof(CanShowAllQuests));
     }
 
     private void RefreshStats()
@@ -466,6 +554,9 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
             .GroupBy(s => s.Group)
             .OrderBy(g => Array.IndexOf(StatCategories, g.Key) is var i and >= 0 ? i : StatCategories.Length)
             .Select(g => new StatGroup(g.Key, [.. g.Select(s => s.Row)])));
+        StatsEmpty = Stats.Count > 0 ? null
+            : q.Length > 0 ? EmptyState.NoMatch(q)
+            : new EmptyState("No statistics", "Every statistic in the save is zero.");
     }
 
     /// <summary>The categories of the game's General Stats menu, by the number the save stores (UESP, Misc Stats).

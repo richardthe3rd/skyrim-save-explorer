@@ -276,6 +276,11 @@ public sealed partial class MapViewModel : ObservableObject
         Selected = marker;
     }
 
+    /// <summary>What the tab says when nothing has a position.</summary>
+    public static EmptyState NothingToPlot { get; } = new("Nothing to plot",
+        "None of this save's map markers stores a position, and it was made indoors or outside Skyrim's main world. With the " +
+        "game's Data folder, markers are placed where the game's files put them.");
+
     public static string Help =>
         "World positions from the save, north up, gridlines every 10 cells. Only some markers store a position; " +
         "when the game's Data folder is known, the others are placed where the game's files put them. What each " +

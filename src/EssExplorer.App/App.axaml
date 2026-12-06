@@ -68,6 +68,22 @@
       <Setter Property="BorderBrush" Value="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
+    <!-- Empty states (EmptyStateTemplate): centred in the space the list would fill. -->
+    <Style Selector="StackPanel.empty">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="MaxWidth" Value="420" />
+      <Setter Property="Spacing" Value="6" />
+      <Setter Property="Margin" Value="24" />
+    </Style>
+    <Style Selector="StackPanel.empty > TextBlock">
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.emptyTitle">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
     <!-- Named entries in a list (perks, spells, locations...): plain text in columns, not pills. -->
     <Style Selector="Border.entry">
       <Setter Property="Padding" Value="0,3" />
@@ -249,6 +265,13 @@
           <SolidColorBrush x:Key="MapTrailBrush" Color="#e76624" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
+      <!-- An empty page or list: centred, saying why it is empty, instead of a muted line in the top-left corner. -->
+      <DataTemplate x:Key="EmptyStateTemplate" x:DataType="vm:EmptyState">
+        <StackPanel Classes="empty" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Text}">
+          <TextBlock Classes="emptyTitle" Text="{Binding Title}" />
+          <TextBlock Classes="muted" Text="{Binding Text}" />
+        </StackPanel>
+      </DataTemplate>
       <DataTemplate x:Key="ChipTemplate" x:DataType="vm:Chip">
         <Border Classes="entry" Classes.unnamed="{Binding Unnamed}" Focusable="True" ToolTip.Tip="{Binding Text}"
                 AutomationProperties.Name="{Binding Text}">

@@ -72,6 +72,9 @@ public sealed partial class AlchemyViewModel : ObservableObject
 
     public bool IsEmpty => !HasIngredients && !HasMade;
 
+    /// <summary>What the tab says when there is nothing to show.</summary>
+    public static EmptyState Nothing { get; } = new("Nothing learned yet", "The save records no ingredient effects learned and no potions, poisons or enchantments made.");
+
     public string Summary { get; }
 
     public IReadOnlyList<string> EffectFilters { get; }

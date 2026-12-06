@@ -14,7 +14,10 @@
       <Setter Property="Width" Value="320" />
     </Style>
   </UserControl.Styles>
-  <ScrollViewer>
+  <Panel>
+  <ContentControl x:Name="ChangesEmpty" Content="{Binding Empty}" ContentTemplate="{StaticResource EmptyStateTemplate}"
+                  IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  <ScrollViewer IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNull}}">
     <StackPanel Margin="0,8">
       <StackPanel Orientation="Horizontal" Spacing="6">
         <TextBlock x:Name="ChangesHeading" Classes="h2" Text="{Binding Heading}" Margin="0" />
@@ -53,4 +56,5 @@
       </ItemsControl>
     </StackPanel>
   </ScrollViewer>
+  </Panel>
 </UserControl>

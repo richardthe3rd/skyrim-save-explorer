@@ -4,7 +4,8 @@
              x:Class="EssExplorer.App.Views.BooksTab"
              x:DataType="vm:BooksViewModel">
   <Panel>
-    <TextBlock x:Name="NoBooksText" Classes="muted" Text="No books read in this save." IsVisible="{Binding !HasAny}" Margin="0,12" />
+    <ContentControl x:Name="NoBooksText" Content="{x:Static vm:BooksViewModel.NoneRead}" ContentTemplate="{StaticResource EmptyStateTemplate}"
+                    IsVisible="{Binding !HasAny}" />
     <DockPanel Margin="0,8" IsVisible="{Binding HasAny}">
       <WrapPanel DockPanel.Dock="Top" Classes="toolbar">
         <TextBox x:Name="BookSearchBox" Text="{Binding Search}" PlaceholderText="Search books or form IDs" Width="280"
@@ -16,17 +17,23 @@
           <Run Text="{Binding Summary}" /><Run Text=". " /><Run Text="{Binding Note}" />
         </TextBlock>
       </WrapPanel>
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,100,100" Margin="12,10,12,4">
-        <TextBlock Text="Title" FontWeight="SemiBold" />
-        <TextBlock Grid.Column="1" Text="Skill book" FontWeight="SemiBold" ToolTip.Tip="Reading it raised a skill" />
-        <TextBlock Grid.Column="2" Text="Form ID" FontWeight="SemiBold" />
+      <!-- Two short columns: kept narrow, so the form ID sits by its title instead of across the window. -->
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="18,*,100" Margin="12,10,0,4" HorizontalAlignment="Left" Width="616">
+        <ContentControl Grid.Column="1" Content="{Binding TitleColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
+        <ContentControl Grid.Column="2" Content="{Binding FormIdColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
       </Grid>
-      <ListBox x:Name="BookList" Classes="table" ItemsSource="{Binding Rows}" AutomationProperties.Name="Books read">
+      <ContentControl DockPanel.Dock="Top" Content="{Binding Empty}" ContentTemplate="{StaticResource EmptyStateTemplate}"
+                      IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalAlignment="Left" Width="640" />
+      <ListBox x:Name="BookList" Classes="table" ItemsSource="{Binding Rows}" AutomationProperties.Name="Books read" HorizontalAlignment="Left" Width="640">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:BookRow">
-            <Grid ColumnDefinitions="*,100,100">
-              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Classes.id="{Binding Unnamed}" Margin="0,0,12,0" />
-              <TextBlock Grid.Column="1" Text="skill book" IsVisible="{Binding SkillBook}" />
+            <Grid ColumnDefinitions="18,*,100">
+              <!-- A skill book: a small up arrow before the title (reading it raised a skill), instead of a column. -->
+              <PathIcon Data="{StaticResource ChevronUpIcon}" Width="10" Height="10" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" IsVisible="{Binding SkillBook}"
+                        Background="Transparent" ToolTip.Tip="Skill book: reading it raised a skill" />
+              <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Classes.id="{Binding Unnamed}" Margin="0,0,12,0"
+                         AutomationProperties.Name="{Binding AccessibleTitle}" />
               <TextBlock Grid.Column="2" Text="{Binding FormId}" Classes="id" />
             </Grid>
           </DataTemplate>

@@ -5,7 +5,8 @@
              x:Class="EssExplorer.App.Views.MapTab"
              x:DataType="vm:MapViewModel">
   <Panel>
-    <TextBlock x:Name="NoMapText" Classes="muted" Text="No map positions in this save." Margin="0,12" IsVisible="{Binding !HasPositions}" />
+    <ContentControl x:Name="NoMapText" Content="{x:Static vm:MapViewModel.NothingToPlot}" ContentTemplate="{StaticResource EmptyStateTemplate}"
+                    IsVisible="{Binding !HasPositions}" />
     <DockPanel Margin="0,8" IsVisible="{Binding HasPositions}">
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
         <Border DockPanel.Dock="Left" Margin="0,0,6,0" Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:MapViewModel.Help}"

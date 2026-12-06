@@ -189,6 +189,67 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public async Task Empty_lists_say_why_and_the_journal_offers_every_quest_without_names()
+    {
+        var (window, vm) = await Ui.OpenAsync(Ui.TestSaves);
+        var d = vm.Details!;
+        Ui.SelectTab(window, "Quests");
+
+        // No Data folder, so no quest names: the journal is empty, says why, and offers every record instead.
+        Assert.Empty(d.Quests);
+        Assert.Equal("The journal needs quest names", d.QuestsEmpty?.Title);
+        Assert.True(d.CanShowAllQuests);
+        Assert.True(Ui.Find<StackPanel>(window, "QuestsEmptyPanel").IsVisible);
+        Ui.Find<Button>(window, "ShowAllQuestsButton").Command!.Execute(null);
+        Ui.Settle();
+        Assert.NotEmpty(d.Quests);
+        Assert.Null(d.QuestsEmpty);
+        Assert.False(Ui.Find<StackPanel>(window, "QuestsEmptyPanel").IsVisible);
+
+        // A search that finds nothing says so, and offers nothing else.
+        d.QuestSearch = "no such quest";
+        Assert.Equal("No matches", d.QuestsEmpty?.Title);
+        Assert.False(d.CanShowAllQuests);
+        d.InventorySearch = "no such item";
+        Assert.Equal("No matches", d.InventoryEmpty?.Title);
+        d.StatSearch = "no such statistic";
+        Assert.Equal("No matches", d.StatsEmpty?.Title);
+    }
+
+    [AvaloniaFact]
+    public async Task Quests_and_books_sort_by_a_clicked_column()
+    {
+        var (_, vm) = await Ui.OpenAsync(Ui.TestSaves);
+        var d = vm.Details!;
+        d.QuestFilter = SaveDetailsViewModel.QuestFilters[^1]; // all quest records
+        var original = d.Quests.ToList();
+
+        d.QuestStagesDoneColumn.SortCommand.Execute(null); // most stages done first
+        Assert.True(d.QuestStagesDoneColumn.IsDescending);
+        Assert.Equal(d.Quests.Select(q => q.StagesDoneCount).OrderDescending(), d.Quests.Select(q => q.StagesDoneCount));
+
+        d.QuestFormIdColumn.SortCommand.Execute(null); // another column clears this one
+        Assert.Null(d.QuestStagesDoneColumn.Ascending);
+        Assert.Equal(d.Quests.Select(q => q.FormId).Order(StringComparer.CurrentCultureIgnoreCase), d.Quests.Select(q => q.FormId));
+
+        d.QuestFormIdColumn.SortCommand.Execute(null);
+        d.QuestFormIdColumn.SortCommand.Execute(null); // third click: the table's own order
+        Assert.Equal(original, d.Quests);
+
+        var books = d.Books;
+        var own = books.Rows.ToList();
+        books.FormIdColumn.SortCommand.Execute(null);
+        books.FormIdColumn.SortCommand.Execute(null); // descending
+        Assert.Equal(books.Rows.Select(b => b.FormId).OrderDescending(StringComparer.CurrentCultureIgnoreCase), books.Rows.Select(b => b.FormId));
+        books.FormIdColumn.SortCommand.Execute(null);
+        Assert.Equal(own, books.Rows);
+
+        // A skill book is marked by a small arrow, and said in words to a screen reader.
+        var skill = books.Rows.First(b => b.SkillBook);
+        Assert.Equal($"{skill.Title}, skill book", skill.AccessibleTitle);
+    }
+
+    [AvaloniaFact]
     public async Task The_inventory_is_grouped_as_in_the_game_with_weight_and_value_where_known()
     {
         using var game = new TestGame(); // a ring, a dagger, gold and an ingredient, with values and weights
