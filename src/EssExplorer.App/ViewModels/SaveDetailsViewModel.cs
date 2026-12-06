@@ -79,6 +79,12 @@ public sealed record QuestRow(string Name, string State, string HighestStage, st
     public string Objectives { get; init; } = "";
 
     public bool HasObjectives => Objectives.Length > 0;
+
+    /// <summary>The furthest stage as a number, for sorting; -1 when none is done.</summary>
+    public long StageMaxValue { get; init; } = -1;
+
+    /// <summary>The stages done, for sorting.</summary>
+    public int StagesDoneCount { get; init; }
 }
 
 public sealed record Owner(string Key, string Name);
@@ -128,6 +134,11 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         InventoryFormIdColumn = new SortColumn("Form ID", false, OnInventorySort);
         InventoryWeightColumn = new SortColumn("Weight", true, OnInventorySort);
         InventoryValueColumn = new SortColumn("Value", true, OnInventorySort);
+        QuestNameColumn = new SortColumn("Quest", false, OnQuestSort);
+        QuestStateColumn = new SortColumn("State", false, OnQuestSort);
+        QuestStageColumn = new SortColumn("Furthest stage", true, OnQuestSort);
+        QuestStagesDoneColumn = new SortColumn("Stages done", true, OnQuestSort);
+        QuestFormIdColumn = new SortColumn("Form ID", false, OnQuestSort);
         Owners = [new Owner(PlayerKey, Name), .. Followers().Select(k => new Owner(k, FollowerName(names, k)))];
         SelectedOwner = Owners[0];
         allQuests = [.. BuildQuests(record.Quests, objectives)];
@@ -234,6 +245,47 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
 
     /// <summary>The inventory as shown: a heading for each of the game's groups, then its items.</summary>
     public ObservableCollection<object> InventoryView { get; } = [];
+
+    public SortColumn QuestNameColumn { get; }
+
+    public SortColumn QuestStateColumn { get; }
+
+    public SortColumn QuestStageColumn { get; }
+
+    public SortColumn QuestStagesDoneColumn { get; }
+
+    public SortColumn QuestFormIdColumn { get; }
+
+    private SortColumn[] QuestColumns => [QuestNameColumn, QuestStateColumn, QuestStageColumn, QuestStagesDoneColumn, QuestFormIdColumn];
+
+    private void OnQuestSort(SortColumn column)
+    {
+        SortColumn.Step(column, QuestColumns);
+        RefreshQuests();
+    }
+
+    private static int StateOrder(string s) => s switch { "running" => 0, "completed" => 1, "failed" => 2, _ => 3 };
+
+    /// <summary>By the column the user chose, then by name; with none chosen, running first, then completed, then by name.</summary>
+    private List<QuestRow> SortQuests(IEnumerable<QuestRow> rows)
+    {
+        var byName = StringComparer.CurrentCultureIgnoreCase;
+        var column = QuestColumns.FirstOrDefault(c => c.Ascending is not null);
+        if (column is null)
+        {
+            return [.. rows.OrderBy(x => StateOrder(x.State)).ThenBy(x => x.Name, byName)];
+        }
+
+        Func<QuestRow, double>? number = column == QuestStateColumn ? x => StateOrder(x.State)
+            : column == QuestStageColumn ? x => x.StageMaxValue
+            : column == QuestStagesDoneColumn ? x => x.StagesDoneCount
+            : null;
+        Func<QuestRow, string> text = column == QuestFormIdColumn ? x => x.FormId : x => x.Name;
+        var sorted = number is not null
+            ? (column.IsDescending ? rows.OrderByDescending(number) : rows.OrderBy(number))
+            : (column.IsDescending ? rows.OrderByDescending(text, byName) : rows.OrderBy(text, byName));
+        return [.. sorted.ThenBy(x => x.Name, byName)];
+    }
 
     private SortColumn[] InventoryColumns =>
         [InventoryItemColumn, InventoryCountColumn, InventoryWeightColumn, InventoryValueColumn, InventoryOwnerColumn, InventoryFormIdColumn];
@@ -433,6 +485,8 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
                 q.Id,
                 journal ? 1 : 0)
             {
+                StageMaxValue = q.StageMax ?? -1,
+                StagesDoneCount = q.StagesDone.Count,
                 Objectives = DescribeObjectives(uint.Parse(q.Id, NumberStyles.HexNumber, CultureInfo.InvariantCulture), q.ObjectivesInferred, objectives),
             };
         }
@@ -442,8 +496,7 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
     {
         var q = QuestSearch.Trim();
         var filter = Array.IndexOf([.. QuestFilters], QuestFilter);
-        static int StateOrder(string s) => s switch { "running" => 0, "completed" => 1, "failed" => 2, _ => 3 };
-        var rows = allQuests
+        var rows = SortQuests(allQuests
             .Where(x => q.Length == 0 || x.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || x.Objectives.Contains(q, StringComparison.OrdinalIgnoreCase) || x.FormId.Contains(q, StringComparison.OrdinalIgnoreCase))
             .Where(x => filter switch
             {
@@ -451,9 +504,7 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
                 1 => x.State == "running",
                 2 => x.State == "completed",
                 _ => true,
-            })
-            .OrderBy(x => StateOrder(x.State)).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+            }));
         Formats.Replace(Quests, rows);
         QuestNote = $"{rows.Count} shown of {allQuests.Count} quest records";
     }

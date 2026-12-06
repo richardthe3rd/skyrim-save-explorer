@@ -176,13 +176,14 @@
                        TextWrapping="Wrap" />
           </WrapPanel>
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,100,120,130,100" Margin="12,10,12,4">
-            <TextBlock Text="Quest" FontWeight="SemiBold" />
-            <TextBlock Grid.Column="1" Text="State" FontWeight="SemiBold" ToolTip.Tip="Running or completed, read from the quest's flags (inferred)" />
-            <TextBlock x:Name="FurthestStageHeader" Grid.Column="2" Text="Furthest stage" FontWeight="SemiBold" HorizontalAlignment="Right"
-                       ToolTip.Tip="The highest stage number marked done. Stage numbers are the quest's internal ones." />
-            <TextBlock Grid.Column="3" Text="Stages done" FontWeight="SemiBold" HorizontalAlignment="Right"
-                       ToolTip.Tip="Stages marked done, out of the stages the save records for this quest" />
-            <TextBlock Grid.Column="4" Text="Form ID" FontWeight="SemiBold" Margin="12,0,0,0" />
+            <ContentControl Content="{Binding QuestNameColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
+            <ContentControl Grid.Column="1" Content="{Binding QuestStateColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}"
+                            ToolTip.Tip="Running or completed, read from the quest's flags (inferred)" />
+            <ContentControl x:Name="FurthestStageHeader" Grid.Column="2" Content="{Binding QuestStageColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}"
+                            HorizontalAlignment="Right" ToolTip.Tip="The highest stage number marked done. Stage numbers are the quest's internal ones." />
+            <ContentControl Grid.Column="3" Content="{Binding QuestStagesDoneColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}"
+                            HorizontalAlignment="Right" ToolTip.Tip="Stages marked done, out of the stages the save records for this quest" />
+            <ContentControl Grid.Column="4" Content="{Binding QuestFormIdColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" Margin="12,0,0,0" />
           </Grid>
           <ListBox x:Name="QuestList" Classes="table" ItemsSource="{Binding Quests}" AutomationProperties.Name="Quests">
             <ListBox.ItemTemplate>

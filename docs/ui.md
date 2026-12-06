@@ -115,7 +115,8 @@ From a review of whether the app looks like a modern native app (Richard, 5 Dec)
       groups wrap side by side (Richard, 5 Dec).
 - [x] Tables could not be sorted by a column: the Inventory sorts by Item, Count, Owner or Form ID (click again to reverse,
       a third time for its own order). `SortColumn` is reusable for the other tables.
-- [ ] Quests, Books and Stats sort by column.
+- [x] Quests and Books sort by column (Richard, 6 Dec), with the Inventory's `SortColumn`. Stats are not sorted: they
+      are grouped and ordered as in the game's menu.
 - [x] The inventory is grouped as the game groups it (Weapons, Apparel, Potions, Scrolls, Food, Ingredients, Books, Keys,
       Misc), with each item's weight and base value from the game's files (Richard, 5 Dec). Column sorts apply within a
       group. Without a Data folder every item is under "Not known" and weight and value are blank; potions whose

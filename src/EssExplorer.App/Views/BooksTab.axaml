@@ -17,9 +17,10 @@
         </TextBlock>
       </WrapPanel>
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,100,100" Margin="12,10,12,4">
-        <TextBlock Text="Title" FontWeight="SemiBold" />
-        <TextBlock Grid.Column="1" Text="Skill book" FontWeight="SemiBold" ToolTip.Tip="Reading it raised a skill" />
-        <TextBlock Grid.Column="2" Text="Form ID" FontWeight="SemiBold" />
+        <ContentControl Content="{Binding TitleColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
+        <ContentControl Grid.Column="1" Content="{Binding SkillBookColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}"
+                        ToolTip.Tip="Reading it raised a skill" />
+        <ContentControl Grid.Column="2" Content="{Binding FormIdColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
       </Grid>
       <ListBox x:Name="BookList" Classes="table" ItemsSource="{Binding Rows}" AutomationProperties.Name="Books read">
         <ListBox.ItemTemplate>

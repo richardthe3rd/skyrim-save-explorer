@@ -189,6 +189,35 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public async Task Quests_and_books_sort_by_a_clicked_column()
+    {
+        var (_, vm) = await Ui.OpenAsync(Ui.TestSaves);
+        var d = vm.Details!;
+        d.QuestFilter = SaveDetailsViewModel.QuestFilters[^1]; // all quest records
+        var original = d.Quests.ToList();
+
+        d.QuestStagesDoneColumn.SortCommand.Execute(null); // most stages done first
+        Assert.True(d.QuestStagesDoneColumn.IsDescending);
+        Assert.Equal(d.Quests.Select(q => q.StagesDoneCount).OrderDescending(), d.Quests.Select(q => q.StagesDoneCount));
+
+        d.QuestFormIdColumn.SortCommand.Execute(null); // another column clears this one
+        Assert.Null(d.QuestStagesDoneColumn.Ascending);
+        Assert.Equal(d.Quests.Select(q => q.FormId).Order(StringComparer.CurrentCultureIgnoreCase), d.Quests.Select(q => q.FormId));
+
+        d.QuestFormIdColumn.SortCommand.Execute(null);
+        d.QuestFormIdColumn.SortCommand.Execute(null); // third click: the table's own order
+        Assert.Equal(original, d.Quests);
+
+        var books = d.Books;
+        var own = books.Rows.ToList();
+        books.SkillBookColumn.SortCommand.Execute(null); // skill books first
+        Assert.Equal(books.Rows.Select(b => b.SkillBook).OrderDescending(), books.Rows.Select(b => b.SkillBook));
+        books.SkillBookColumn.SortCommand.Execute(null);
+        books.SkillBookColumn.SortCommand.Execute(null);
+        Assert.Equal(own, books.Rows);
+    }
+
+    [AvaloniaFact]
     public async Task The_inventory_is_grouped_as_in_the_game_with_weight_and_value_where_known()
     {
         using var game = new TestGame(); // a ring, a dagger, gold and an ingredient, with values and weights
