@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D4852"/><stop offset="1" stop-color="#20272E"/></linearGradient>
+    <linearGradient id="lea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8A4629"/><stop offset="1" stop-color="#6A321D"/></linearGradient>
+    <linearGradient id="iron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9CFD3"/><stop offset="1" stop-color="#9DA5AA"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
+  <!-- Iron-bound book with the Ingwaz rune: generic Norse motifs, nothing from the game.
+       Source for icon.ico (16 to 256px), exported with a headless browser. -->
+  <!-- page block -->
+  <rect x="64" y="42" width="138" height="176" rx="10" fill="#E9DFC8"/>
+  <g stroke="#CDBF9F" stroke-width="2"><line x1="196" y1="52" x2="196" y2="208"/><line x1="190" y1="50" x2="190" y2="210"/></g>
+  <!-- cover -->
+  <rect x="54" y="36" width="140" height="184" rx="10" fill="url(#lea)"/>
+  <rect x="54" y="36" width="20" height="184" rx="8" fill="#55281A"/>
+  <rect x="84" y="52" width="94" height="152" rx="4" fill="none" stroke="#5E2D1B" stroke-width="4"/>
+  <!-- iron corners and clasp -->
+  <g fill="url(#iron)">
+    <path d="M54 46 Q54 36 64 36 H98 V50 H68 V80 H54 Z"/>
+    <path d="M194 46 Q194 36 184 36 H150 V50 H180 V80 H194 Z"/>
+    <path d="M54 210 Q54 220 64 220 H98 V206 H68 V176 H54 Z"/>
+    <path d="M194 210 Q194 220 184 220 H150 V206 H180 V176 H194 Z"/>
+    <rect x="186" y="110" width="30" height="36" rx="6"/>
+  </g>
+  <circle cx="203" cy="128" r="5" fill="#5E666B"/>
+  <!-- Ingwaz rune -->
+  <path d="M124 90 L154 128 L124 166 L94 128 Z" fill="none" stroke="#E8A93E" stroke-width="10" stroke-linejoin="round"/>
+</svg>

@@ -99,7 +99,8 @@ From a review of whether the app looks like a modern native app (Richard, 5 Dec)
 - [x] Shortcuts: Ctrl+O and Ctrl+F.
 - [x] Health, Magicka and Stamina in the game's red, blue and green (Richard, 5 Dec), each at least 3:1 against its
       track in both themes (Light 3.7, 3.5, 3.8; Dark 3.4, 3.1, 3.9); level progress and skills in grey so blue means only Magicka.
-- [ ] An app icon (needs a design; the window shows the default icon).
+- [x] An app icon: an iron-bound book with an Ingwaz rune, generic Norse motifs and nothing from the game
+  (Richard chose it, 6 Dec). Source `src/EssExplorer.App/Assets/icon.svg`; `icon.ico` holds 16 to 256px.
 - [x] Grey pill chips for perks, spells, favourites and locations read as a web dashboard; plain text in columns now.
       Alchemy keeps its effect chips, which carry known and unknown state. Perks by skill tree is still open.
 - [x] (i) circles beside most headings: a muted Fluent info icon, full strength on hover or focus.
