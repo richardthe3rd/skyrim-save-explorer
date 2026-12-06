@@ -4,7 +4,11 @@ using EssExplorer.Core.Explorer;
 
 namespace EssExplorer.App.ViewModels;
 
-public sealed record BookRow(string Title, bool SkillBook, string FormId, bool Unnamed);
+public sealed record BookRow(string Title, bool SkillBook, string FormId, bool Unnamed)
+{
+    /// <summary>What a screen reader says for the title: the skill book mark is a picture, so it is said in words.</summary>
+    public string AccessibleTitle => SkillBook ? $"{Title}, skill book" : Title;
+}
 
 /// <summary>The Books tab: books the save marks as read (explorer record <c>books_read</c>).</summary>
 public sealed partial class BooksViewModel : ObservableObject
@@ -15,7 +19,6 @@ public sealed partial class BooksViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(record);
         TitleColumn = new SortColumn("Title", false, OnSort);
-        SkillBookColumn = new SortColumn("Skill book", true, OnSort);
         FormIdColumn = new SortColumn("Form ID", false, OnSort);
         all = [.. record.BooksRead
             .Select(b => new BookRow(b.Name, b.SkillBook, b.Id, Formats.HasNoName(b.Name)))
@@ -37,11 +40,9 @@ public sealed partial class BooksViewModel : ObservableObject
 
     public SortColumn TitleColumn { get; }
 
-    public SortColumn SkillBookColumn { get; }
-
     public SortColumn FormIdColumn { get; }
 
-    private SortColumn[] Columns => [TitleColumn, SkillBookColumn, FormIdColumn];
+    private SortColumn[] Columns => [TitleColumn, FormIdColumn];
 
     public bool HasAny => all.Count > 0;
 
@@ -89,11 +90,9 @@ public sealed partial class BooksViewModel : ObservableObject
             return rows; // already in the table's own order
         }
 
-        var sorted = column == SkillBookColumn
-            ? (column.IsDescending ? rows.OrderByDescending(b => b.SkillBook) : rows.OrderBy(b => b.SkillBook))
-            : column == FormIdColumn
-                ? (column.IsDescending ? rows.OrderByDescending(b => b.FormId, byTitle) : rows.OrderBy(b => b.FormId, byTitle))
-                : (column.IsDescending ? rows.OrderByDescending(b => b.Title, byTitle) : rows.OrderBy(b => b.Title, byTitle));
+        var sorted = column == FormIdColumn
+            ? (column.IsDescending ? rows.OrderByDescending(b => b.FormId, byTitle) : rows.OrderBy(b => b.FormId, byTitle))
+            : (column.IsDescending ? rows.OrderByDescending(b => b.Title, byTitle) : rows.OrderBy(b => b.Title, byTitle));
         return [.. sorted.ThenBy(b => b.Title, byTitle)];
     }
 }

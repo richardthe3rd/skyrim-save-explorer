@@ -117,6 +117,8 @@ From a review of whether the app looks like a modern native app (Richard, 5 Dec)
       a third time for its own order). `SortColumn` is reusable for the other tables.
 - [x] Quests and Books sort by column (Richard, 6 Dec), with the Inventory's `SortColumn`. Stats are not sorted: they
       are grouped and ordered as in the game's menu.
+- [x] Books had a whole "Skill book" column; a small up arrow before the title now (Richard, 6 Dec), said as ", skill
+      book" to screen readers; "Skill books only" still filters.
 - [x] The inventory is grouped as the game groups it (Weapons, Apparel, Potions, Scrolls, Food, Ingredients, Books, Keys,
       Misc), with each item's weight and base value from the game's files (Richard, 5 Dec). Column sorts apply within a
       group. Without a Data folder every item is under "Not known" and weight and value are blank; potions whose

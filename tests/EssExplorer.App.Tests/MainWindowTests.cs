@@ -210,11 +210,15 @@ public class MainWindowTests
 
         var books = d.Books;
         var own = books.Rows.ToList();
-        books.SkillBookColumn.SortCommand.Execute(null); // skill books first
-        Assert.Equal(books.Rows.Select(b => b.SkillBook).OrderDescending(), books.Rows.Select(b => b.SkillBook));
-        books.SkillBookColumn.SortCommand.Execute(null);
-        books.SkillBookColumn.SortCommand.Execute(null);
+        books.FormIdColumn.SortCommand.Execute(null);
+        books.FormIdColumn.SortCommand.Execute(null); // descending
+        Assert.Equal(books.Rows.Select(b => b.FormId).OrderDescending(StringComparer.CurrentCultureIgnoreCase), books.Rows.Select(b => b.FormId));
+        books.FormIdColumn.SortCommand.Execute(null);
         Assert.Equal(own, books.Rows);
+
+        // A skill book is marked by a small arrow, and said in words to a screen reader.
+        var skill = books.Rows.First(b => b.SkillBook);
+        Assert.Equal($"{skill.Title}, skill book", skill.AccessibleTitle);
     }
 
     [AvaloniaFact]
