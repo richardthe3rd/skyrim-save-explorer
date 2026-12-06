@@ -52,6 +52,76 @@ public class MapTests
         Assert.Contains("1 more are placed from the game's files.", map.Summary, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Save 7 with two cleared locations given markers in Tamriel: the first through its location record's
+    /// marker reference (MNAM), the second only by a marker of the same name.
+    /// </summary>
+    private static (Core.Explorer.ExplorerRecord Record, MapViewModel Map) ClearedOnMap()
+    {
+        static uint Id(string hex) => uint.Parse(hex, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
+        var saved = new Core.Explorer.ExplorerData().Read(Ui.Save7);
+        var missing = saved.MapMarkersInferred.Where(m => m.Position is null).Take(2).ToList();
+        // Without a Data folder the save gives no names: give the first two cleared locations names, as a Data folder would.
+        var record = saved with
+        {
+            LocationsCleared = ["Test Place A", "Test Place B", .. saved.LocationsCleared.Skip(2)],
+            MapMarkersInferred = [.. saved.MapMarkersInferred.Select(m => m.Id == missing[1].Id ? m with { Name = "Test Place B" } : m)],
+        };
+        var placed = new FakeMarkers(
+            new() { [Id(missing[0].Id)] = (0x3C, 1000, 2000), [Id(missing[1].Id)] = (0x3C, 3000, 4000) },
+            new() { [Id(record.LocationsClearedIds[0])] = Id(missing[0].Id) });
+        var map = new MapViewModel(record, new TimelineViewModel([], (_, _) => throw new InvalidOperationException()),
+            new MapImageViewModel(new MapImageSettings(), () => { }), placed);
+        return (record, map);
+    }
+
+    [Fact]
+    public void Cleared_locations_are_matched_to_their_map_markers()
+    {
+        var (record, map) = ClearedOnMap();
+
+        var first = map.ClearedMarker(record.LocationsCleared[0]);
+        Assert.NotNull(first);
+        Assert.False(first.ClearedByName);
+        Assert.Equal((1000d, 2000d), (first.X, first.Y));
+        var second = map.ClearedMarker(record.LocationsCleared[1]);
+        Assert.NotNull(second);
+        Assert.True(second.ClearedByName);
+        Assert.Contains("matched by name, inferred", second.Describe(), StringComparison.Ordinal);
+        Assert.Equal(2, map.Markers.Count(m => m.Cleared is not null));
+        Assert.Contains($"2 of {record.LocationsCleared.Count} cleared locations are ringed.", map.Summary, StringComparison.Ordinal);
+
+        var world = new WorldViewModel(record, map);
+        Assert.Equal([true, true], world.ClearedPlaces.Take(2).Select(p => p.OnMap));
+        Assert.All(world.ClearedPlaces.Skip(2), p => Assert.False(p.OnMap));
+        Assert.Equal(2, world.ClearedPlaces.Count); // the rest have no name, so are folded away with no link
+    }
+
+    [AvaloniaFact]
+    public void A_cleared_location_on_the_World_tab_opens_its_marker_on_the_Map_tab()
+    {
+        var (record, map) = ClearedOnMap();
+        map.ShowHidden = false;
+        var details = new SaveDetailsViewModel(record, Ui.Save7) { Map = map };
+        var window = new Avalonia.Controls.Window { Width = 1200, Height = 800, Content = new Views.SaveDetailsView { DataContext = details } };
+        window.Show();
+        Ui.SelectTab(window, "World");
+
+        var button = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>()
+            .Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == $"Show {record.LocationsCleared[0]} on the map");
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Ui.Settle();
+
+        Assert.Equal("Map", (string?)((Avalonia.Controls.TabItem)Ui.Find<Avalonia.Controls.TabControl>(window, "Tabs").SelectedItem!).Header);
+        Assert.Equal(record.LocationsCleared[0], map.Selected?.Cleared);
+        Assert.Contains(record.LocationsCleared[0], map.SelectedText, StringComparison.Ordinal);
+        if (map.Selected!.Flag is not (3 or 1))
+        {
+            Assert.True(map.ShowHidden); // its filter is turned on so it can be seen
+        }
+
+    }
+
     [Fact]
     public void Restoring_the_saved_picture_settings_writes_nothing()
     {
@@ -98,9 +168,11 @@ public class MapTests
         Assert.Contains(nameof(MapViewModel.HasPositions), raised);
     }
 
-    private sealed class FakeMarkers(Dictionary<uint, (uint World, double X, double Y)> positions) : Core.Explorer.IMapMarkers
+    private sealed class FakeMarkers(Dictionary<uint, (uint World, double X, double Y)> positions, Dictionary<uint, uint>? locations = null) : Core.Explorer.IMapMarkers
     {
         public (uint World, double X, double Y)? MarkerPosition(uint refId) => positions.TryGetValue(refId, out var p) ? p : null;
+
+        public uint? LocationMarker(uint locationId) => locations is not null && locations.TryGetValue(locationId, out var r) ? r : null;
     }
 
     [AvaloniaFact]

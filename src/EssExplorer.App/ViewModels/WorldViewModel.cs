@@ -4,18 +4,31 @@ namespace EssExplorer.App.ViewModels;
 
 public sealed record CrimeRow(string Hold, long CounterA, long CounterB);
 
+/// <summary>A cleared location, with its map marker when the Map tab plots one (see <see cref="MapViewModel"/>).</summary>
+public sealed record ClearedPlace(string Name, MapMarker? Marker)
+{
+    public bool OnMap => Marker is not null;
+
+    public string ShowLabel => $"Show {Name} on the map";
+}
+
 /// <summary>
 /// The World tab: cleared locations, map markers, words of power, word walls, crime records and the
 /// save's plugins. Most of it is labelled inferred or heuristic in the explorer record, and the UI says so.
 /// </summary>
 public sealed class WorldViewModel
 {
-    public WorldViewModel(ExplorerRecord record)
+    /// <param name="record">The explorer record.</param>
+    /// <param name="map">The Map tab, to link cleared locations to their markers; none if null.</param>
+    public WorldViewModel(ExplorerRecord record, MapViewModel? map = null)
     {
         ArgumentNullException.ThrowIfNull(record);
         long Stat(string name) => record.Stats.GetValueOrDefault(name);
 
+        Map = map;
         Cleared = ChipGroup.From(record.LocationsCleared);
+        ClearedPlaces = [.. Cleared.Named.Select(c => new ClearedPlace(c.Text, map?.ClearedMarker(c.Text)))];
+        ClearedUnnamed = new ChipGroup([], Cleared.Unnamed);
         ClearedSummary = $"{Cleared.Named.Count + Cleared.Unnamed.Count} cleared. The game's Dungeons Cleared statistic is " +
             $"{Formats.Number(Stat("Dungeons Cleared"))}.";
 
@@ -46,7 +59,9 @@ public sealed class WorldViewModel
     }
 
     public static string ClearedHelp =>
-        "Locations whose change record carries the cleared flag (UESP's change-form flags). " + Formats.UnnamedHelp;
+        "Locations whose change record carries the cleared flag (UESP's change-form flags). The map pin shows a " +
+        "location's map marker on the Map tab, when one was found: through the location's record in the game's files, " +
+        "or else by name (inferred); it needs the Data folder. " + Formats.UnnamedHelp;
 
     public static string MarkersHelp =>
         "Map markers the save has a record for, counted by the marker's flag. What each flag value means is inferred " +
@@ -71,6 +86,16 @@ public sealed class WorldViewModel
         "among the full plugins; a light plugin's IDs start FE followed by its place among the light plugins.";
 
     public ChipGroup Cleared { get; }
+
+    /// <summary>Named cleared locations, each with a link to its map marker where one was matched.</summary>
+    public IReadOnlyList<ClearedPlace> ClearedPlaces { get; }
+
+    /// <summary>Cleared locations with no name, folded away as elsewhere.</summary>
+    public ChipGroup ClearedUnnamed { get; }
+
+    public MapViewModel? Map { get; }
+
+    public bool HasMap => Map is { HasPositions: true };
 
     public string ClearedSummary { get; }
 

@@ -134,7 +134,6 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         RefreshStats();
         Alchemy = new AlchemyViewModel(record, Name);
         Books = new BooksViewModel(record);
-        World = new WorldViewModel(record);
     }
 
     public string Path { get; }
@@ -143,7 +142,8 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
 
     public BooksViewModel Books { get; }
 
-    public WorldViewModel World { get; }
+    /// <summary>The World tab, built on first use so that it can link to <see cref="Map"/>, which is set after construction.</summary>
+    public WorldViewModel World => field ??= new WorldViewModel(record, Map);
 
     /// <summary>The character's Timeline, shared by all its saves; set by the main window.</summary>
     public TimelineViewModel Timeline { get; init; } = new([], (_, _) => throw new InvalidOperationException("no saves"));

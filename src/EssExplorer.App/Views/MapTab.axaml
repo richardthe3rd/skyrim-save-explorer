@@ -10,7 +10,9 @@
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
         <Border DockPanel.Dock="Left" Margin="0,0,6,0" Classes="info" VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:MapViewModel.Help}"
                 AutomationProperties.Name="About the map" AutomationProperties.HelpText="{x:Static vm:MapViewModel.Help}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
-        <TextBlock x:Name="MapSummary" Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <TextBlock x:Name="MapSummary" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center">
+          <Run Text="{Binding Summary}" /> <Run Text="{Binding SelectedText}" FontWeight="SemiBold" />
+        </TextBlock>
       </DockPanel>
       <!-- Legend and toggles: each mark's shape and colour beside its name. -->
       <WrapPanel DockPanel.Dock="Top" Classes="toolbar">
@@ -36,6 +38,12 @@
           <StackPanel Orientation="Horizontal" Spacing="6">
             <Rectangle Width="8" Height="8" Fill="{DynamicResource MapTrailBrush}" VerticalAlignment="Center" />
             <TextBlock Text="Saves (trail)" />
+          </StackPanel>
+        </CheckBox>
+        <CheckBox IsChecked="{Binding OnlyCleared}" IsVisible="{Binding HasCleared}" AutomationProperties.Name="Show only cleared locations">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse Width="12" Height="12" Stroke="{DynamicResource SystemControlForegroundBaseHighBrush}" StrokeThickness="1" VerticalAlignment="Center" />
+            <TextBlock Text="Cleared only" />
           </StackPanel>
         </CheckBox>
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

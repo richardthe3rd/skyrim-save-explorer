@@ -26,7 +26,24 @@
                     AutomationProperties.HelpText="{x:Static vm:WorldViewModel.ClearedHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
           </StackPanel>
           <TextBlock Classes="muted" Text="{Binding ClearedSummary}" TextWrapping="Wrap" Margin="0,0,0,6" />
-          <ContentControl Content="{Binding Cleared}" ContentTemplate="{StaticResource ChipGroupTemplate}" />
+          <!-- Each place, with a map button when the Map tab plots its marker. -->
+          <ItemsControl x:Name="ClearedList" ItemsSource="{Binding ClearedPlaces}" AutomationProperties.Name="Cleared locations">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="240" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ClearedPlace">
+                <DockPanel Margin="0,0,16,0">
+                  <Button DockPanel.Dock="Right" Classes="subtle" Padding="4,2" IsVisible="{Binding OnMap}" Click="ShowOnMap"
+                          ToolTip.Tip="Show on the map" AutomationProperties.Name="{Binding ShowLabel}">
+                    <PathIcon Data="{StaticResource NavMapIcon}" />
+                  </Button>
+                  <Border Classes="entry" Margin="0" Focusable="True" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </Border>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ContentControl Content="{Binding ClearedUnnamed}" ContentTemplate="{StaticResource ChipGroupTemplate}" IsVisible="{Binding ClearedUnnamed.HasUnnamed}" />
         </StackPanel>
         <StackPanel x:Name="MarkersSection" IsVisible="{Binding HasMarkers}">
           <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,4">
@@ -35,6 +52,7 @@
                     AutomationProperties.HelpText="{x:Static vm:WorldViewModel.MarkersHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
           </StackPanel>
           <ItemsControl ItemsSource="{Binding Markers}" ItemTemplate="{StaticResource LabelValueRow}" MaxWidth="360" HorizontalAlignment="Left" />
+          <HyperlinkButton x:Name="OpenMapLink" Content="Show them on the map" Padding="0" Margin="0,6,0,0" IsVisible="{Binding HasMap}" Click="OpenMap" />
         </StackPanel>
         <StackPanel x:Name="PluginsSection" IsVisible="{Binding Plugins.HasAny}" Margin="0,12,0,0">
           <Expander HorizontalAlignment="Stretch" Padding="8,6">
