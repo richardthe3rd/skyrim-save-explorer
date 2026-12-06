@@ -16,11 +16,12 @@
           <Run Text="{Binding Summary}" /><Run Text=". " /><Run Text="{Binding Note}" />
         </TextBlock>
       </WrapPanel>
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="18,*,100" Margin="12,10,12,4">
+      <!-- Two short columns: kept narrow, so the form ID sits by its title instead of across the window. -->
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="18,*,100" Margin="12,10,0,4" HorizontalAlignment="Left" Width="616">
         <ContentControl Grid.Column="1" Content="{Binding TitleColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
         <ContentControl Grid.Column="2" Content="{Binding FormIdColumn}" ContentTemplate="{StaticResource SortHeaderTemplate}" />
       </Grid>
-      <ListBox x:Name="BookList" Classes="table" ItemsSource="{Binding Rows}" AutomationProperties.Name="Books read">
+      <ListBox x:Name="BookList" Classes="table" ItemsSource="{Binding Rows}" AutomationProperties.Name="Books read" HorizontalAlignment="Left" Width="640">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:BookRow">
             <Grid ColumnDefinitions="18,*,100">
