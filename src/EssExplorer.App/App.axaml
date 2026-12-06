@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EssExplorer.App.ViewModels"
+             xmlns:views="using:EssExplorer.App.Views"
              x:Class="EssExplorer.App.App"
              RequestedThemeVariant="Default">
   <Application.Styles>
@@ -78,7 +79,7 @@
       <Setter Property="BorderThickness" Value="1" />
     </Style>
     <!-- A form ID without a name: monospace and muted, so it reads as an ID, not a name. -->
-    <Style Selector="Border.entry.unnamed > TextBlock">
+    <Style Selector="Border.entry.unnamed TextBlock:not(.inferred)">
       <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace" />
       <Setter Property="Opacity" Value="0.7" />
     </Style>
@@ -251,7 +252,10 @@
       <DataTemplate x:Key="ChipTemplate" x:DataType="vm:Chip">
         <Border Classes="entry" Classes.unnamed="{Binding Unnamed}" Focusable="True" ToolTip.Tip="{Binding Text}"
                 AutomationProperties.Name="{Binding Text}">
-          <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+          <DockPanel>
+            <views:InferredMark DockPanel.Dock="Right" Margin="6,0,0,0" IsVisible="{Binding Inferred}" />
+            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
         </Border>
       </DataTemplate>
       <!-- A table column header that sorts: the name, and a chevron for the direction when sorted by it. -->

@@ -11,6 +11,26 @@ public class ExplorerTabsTests
     private const string Aldric = "Aldric Delarue";
 
     [AvaloniaFact]
+    public async Task Inferred_sections_carry_one_mark_instead_of_words_in_brackets()
+    {
+        var (window, vm) = await Ui.OpenAsync(Ui.TestSaves);
+        Ui.SelectTab(window, "World");
+
+        // Save 7 has map markers and crime records (word walls need location names, so a Data folder): each heading is followed by the mark, not "(inferred)".
+        var headings = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("h2") && t.IsEffectivelyVisible).ToList();
+        Assert.DoesNotContain(headings, h => h.Text!.Contains('(', StringComparison.Ordinal));
+        var marks = window.GetVisualDescendants().OfType<Views.InferredMark>().Where(m => m.IsEffectivelyVisible).ToList();
+        Assert.True(marks.Count >= 2);
+        Assert.All(marks, m => Assert.Equal("Inferred", Avalonia.Automation.AutomationProperties.GetName(m)));
+
+        // The status bar explains the mark once.
+        Assert.True(Ui.Find<TextBlock>(window, "InferredKey").IsEffectivelyVisible);
+        var record = new Core.Explorer.ExplorerData().Read(Ui.Save7);
+        Assert.Contains(ChangesViewModel.Compare(record, record, "Save 7").Blocks, b => b.Title == "Quests" && b.Inferred);
+        Assert.NotNull(vm.Details);
+    }
+
+    [AvaloniaFact]
     public async Task Books_filter_by_search_and_by_skill_book()
     {
         using var game = new TestGame();

@@ -14,6 +14,9 @@ public sealed record ChangeRow(string Label, string Value, bool? Up)
 /// <summary>One card of changes. <c>Unavailable</c> says why the block could not be compared; null when it was.</summary>
 public sealed record ChangeBlock(string Title, IReadOnlyList<ChangeRow> Rows, string? Unavailable = null)
 {
+    /// <summary>The block's values are inferred: the title carries the inferred mark.</summary>
+    public bool Inferred { get; init; }
+
     public bool HasRows => Rows.Count > 0;
 
     /// <summary>"No change.", or why there is nothing to compare.</summary>
@@ -70,7 +73,7 @@ public sealed class ChangesViewModel
                 : new("Perks and spells", [.. Added(current.Player!.Perks, previous.Player!.Perks, "perk"), .. Added(current.Player.Spells, previous.Player.Spells, "spell")]),
             new("Statistics", [.. Stats(current, previous)]),
             new("Places and books", [.. Places(current, previous), .. Books(current, previous)]),
-            new("Quests (inferred states)", [.. Quests(current, previous)]),
+            new("Quests", [.. Quests(current, previous)]) { Inferred = true },
             new("Ingredient effects learned", [.. Ingredients(current, previous)]),
             new($"Inventory ({current.Header.Name})", [.. Inventory(current, previous)]),
         ]);

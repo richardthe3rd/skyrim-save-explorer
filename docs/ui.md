@@ -103,7 +103,9 @@ From a review of whether the app looks like a modern native app (Richard, 5 Dec)
 - [x] Grey pill chips for perks, spells, favourites and locations read as a web dashboard; plain text in columns now.
       Alchemy keeps its effect chips, which carry known and unknown state. Perks by skill tree is still open.
 - [x] (i) circles beside most headings: a muted Fluent info icon, full strength on hover or focus.
-- [ ] "(inferred)" written in brackets in many labels; one quiet marker for inferred values.
+- [x] "(inferred)" written in brackets in many labels; one quiet mark now, a muted "≈" after the label (tooltip and
+      screen-reader name "Inferred"), explained once in the status bar (Richard, 6 Dec). Tooltips and help text still
+      say "inferred" in words.
 - [x] "+N without a name" expanders are heavier than what they hide; a disclosure link with a chevron.
 - [ ] The status bar says the Data folder is missing three times and shows the full path.
 - [x] Stats was a grey slab across the window; tables sit on the surface. Stats was then one long column; it is now
