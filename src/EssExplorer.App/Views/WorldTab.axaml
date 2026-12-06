@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EssExplorer.App.ViewModels"
+             xmlns:views="using:EssExplorer.App.Views"
              x:Class="EssExplorer.App.Views.WorldTab"
              x:DataType="vm:WorldViewModel">
   <UserControl.Resources>
@@ -47,7 +48,8 @@
         </StackPanel>
         <StackPanel x:Name="MarkersSection" IsVisible="{Binding HasMarkers}">
           <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,4">
-            <TextBlock Classes="h2" Text="Map markers (inferred)" Margin="0" />
+            <TextBlock Classes="h2" Text="Map markers" Margin="0" />
+            <views:InferredMark />
             <Border Classes="info" ToolTip.Tip="{x:Static vm:WorldViewModel.MarkersHelp}" AutomationProperties.Name="About map markers"
                     AutomationProperties.HelpText="{x:Static vm:WorldViewModel.MarkersHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
           </StackPanel>
@@ -77,7 +79,8 @@
         <ContentControl Content="{Binding Words}" ContentTemplate="{StaticResource ChipGroupTemplate}" IsVisible="{Binding Words.HasAny}" />
         <StackPanel x:Name="WordWallsSection" IsVisible="{Binding HasWordWalls}">
           <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,4">
-            <TextBlock Classes="h2" Text="Word walls (inferred)" Margin="0" />
+            <TextBlock Classes="h2" Text="Word walls" Margin="0" />
+            <views:InferredMark />
             <Border Classes="info" ToolTip.Tip="{x:Static vm:WorldViewModel.WordWallsHelp}" AutomationProperties.Name="About word walls"
                     AutomationProperties.HelpText="{x:Static vm:WorldViewModel.WordWallsHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
           </StackPanel>
@@ -85,7 +88,8 @@
         </StackPanel>
         <StackPanel x:Name="CrimeSection" IsVisible="{Binding HasCrime}">
           <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,4">
-            <TextBlock Classes="h2" Text="Crime records (heuristic)" Margin="0" />
+            <TextBlock Classes="h2" Text="Crime records" Margin="0" />
+            <views:InferredMark />
             <Border Classes="info" ToolTip.Tip="{x:Static vm:WorldViewModel.CrimeHelp}" AutomationProperties.Name="About crime records"
                     AutomationProperties.HelpText="{x:Static vm:WorldViewModel.CrimeHelp}"><PathIcon Data="{StaticResource InfoIcon}" /></Border>
           </StackPanel>

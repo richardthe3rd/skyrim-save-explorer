@@ -7,7 +7,8 @@ using EssExplorer.Core.GameData;
 
 namespace EssExplorer.App.ViewModels;
 
-public sealed record LabelValue(string Label, string Value);
+/// <summary>A label and its value; <see cref="Inferred"/> shows the inferred mark after the label.</summary>
+public sealed record LabelValue(string Label, string Value, bool Inferred = false);
 
 /// <summary>One category of the game's statistics, as the game's own menu groups them.</summary>
 public sealed record StatGroup(string Title, IReadOnlyList<LabelValue> Rows);
@@ -22,7 +23,8 @@ public sealed record Meter(string Name, double Current, double Maximum, string T
     public bool IsStamina => Name == "Stamina";
 }
 
-public sealed record Chip(string Text, bool Unnamed);
+/// <summary>A name in a list; <see cref="Inferred"/> shows the inferred mark after it.</summary>
+public sealed record Chip(string Text, bool Unnamed, bool Inferred = false);
 
 /// <summary>
 /// A list of names shown as chips: named entries first (in save order), and form IDs with no name
@@ -300,8 +302,9 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         if (record.SurvivalNeedsInferred.Count > 0)
         {
             yield return new LabelValue(
-                "Survival (inferred)",
-                string.Join(", ", record.SurvivalNeedsInferred.Select(kv => $"{kv.Key} {Formats.Number(kv.Value)}")));
+                "Survival",
+                string.Join(", ", record.SurvivalNeedsInferred.Select(kv => $"{kv.Key} {Formats.Number(kv.Value)}")),
+                Inferred: true);
         }
     }
 

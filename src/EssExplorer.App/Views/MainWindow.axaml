@@ -45,6 +45,9 @@
                       AutomationProperties.Name="Diagnostics" ToolTip.Tip="Show what the app found and could not read, as a report to copy" />
         <HyperlinkButton x:Name="ChooseDataLink" DockPanel.Dock="Right" Padding="8,0" Content="Choose game Data folder…"
                          IsVisible="{Binding DataFolderMissing}" Click="ChooseDataFolderLink" />
+        <!-- The key to the inferred mark, said once here rather than "(inferred)" in every label. -->
+        <TextBlock x:Name="InferredKey" DockPanel.Dock="Right" Margin="12,0,0,0" Classes="muted" VerticalAlignment="Center"
+                   Text="≈ inferred" IsVisible="{Binding HasDetails}" ToolTip.Tip="{x:Static v:InferredMark.Explanation}" />
         <TextBlock x:Name="NamesStatusText" DockPanel.Dock="Right" Margin="12,0,0,0" Classes="muted" VerticalAlignment="Center" Focusable="True"
                    Text="{Binding NamesStatus}" IsVisible="{Binding HasNamesStatus}"
                    ToolTip.Tip="{Binding NamesProblems}" AutomationProperties.HelpText="{Binding NamesProblems}" />

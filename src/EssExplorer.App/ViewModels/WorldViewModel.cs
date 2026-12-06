@@ -48,7 +48,7 @@ public sealed class WorldViewModel
             $", so {Formats.Number(record.DragonSoulsUnspentDerived)} unspent.";
         var words = record.WordsOfPower
             .Select(w => (w.Name, Unlocked: w.UnlockedInferred))
-            .Select(w => new Chip(w.Name + (w.Unlocked ? " (unlocked, inferred)" : ""), Formats.HasNoName(w.Name)))
+            .Select(w => new Chip(w.Name + (w.Unlocked ? " (unlocked)" : ""), Formats.HasNoName(w.Name), Inferred: w.Unlocked))
             .ToList();
         Words = new ChipGroup([.. words.Where(c => !c.Unnamed)], [.. words.Where(c => c.Unnamed)]);
         WordWalls = [.. record.WordWallsInferred.Select(w => new LabelValue(w.Location, w.Shout))];

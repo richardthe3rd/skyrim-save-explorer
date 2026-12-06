@@ -29,7 +29,10 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:LabelValue">
                     <Grid ColumnDefinitions="150,*" Margin="0,2">
-                      <TextBlock Text="{Binding Label}" Classes="muted" />
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Label}" Classes="muted" />
+                        <views:InferredMark IsVisible="{Binding Inferred}" />
+                      </StackPanel>
                       <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
                     </Grid>
                   </DataTemplate>

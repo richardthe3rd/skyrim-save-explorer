@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EssExplorer.App.ViewModels"
+             xmlns:views="using:EssExplorer.App.Views"
              x:Class="EssExplorer.App.Views.ChangesTab"
              x:DataType="vm:ChangesViewModel">
   <UserControl.Styles>
@@ -27,7 +28,10 @@
           <DataTemplate x:DataType="vm:ChangeBlock">
             <Border Classes="card">
               <StackPanel>
-                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                  <views:InferredMark IsVisible="{Binding Inferred}" />
+                </StackPanel>
                 <TextBlock Text="{Binding EmptyText}" Classes="muted" IsVisible="{Binding !HasRows}" TextWrapping="Wrap" />
                 <ItemsControl ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding Title}">
                   <ItemsControl.ItemTemplate>
