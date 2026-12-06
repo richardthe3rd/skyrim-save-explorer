@@ -31,6 +31,14 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public async Task The_window_carries_the_app_icon()
+    {
+        var (window, _) = await Ui.OpenAsync(Ui.TestSaves);
+
+        Assert.NotNull(window.Icon);
+    }
+
+    [AvaloniaFact]
     public async Task Ctrl_F_puts_the_caret_in_the_shown_tabs_search_box()
     {
         var (window, _) = await Ui.OpenAsync(Ui.TestSaves);
