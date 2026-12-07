@@ -165,6 +165,34 @@ public class GameNamesTests
         Assert.Same(first, names.Game(["SKYRIM.ESM"], []));
         Assert.NotSame(first, names.Game(["Skyrim.esm", "Update.esm"], []));
         Assert.Contains(names.Game(["Skyrim.esm", "Update.esm"], [])!.Problems, p => p.StartsWith("Update.esm", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_plugin_is_read_once_for_every_load_order_that_holds_it()
+    {
+        using var data = new TempDir();
+        File.WriteAllBytes(data.File("Skyrim.esm"), Plugin(0x0000000F, "MISC", "Septim"));
+        var names = new GameNames(() => data.Path);
+        Assert.Equal("Septim", names.For(["Skyrim.esm"], []).Name(0x0000000F));
+
+        // Gone from the disk, yet the next load orders (a plugin added, as between two saves) still name it:
+        // Skyrim.esm was not read again.
+        File.Delete(data.File("Skyrim.esm"));
+        for (var i = 0; i <= GameNames.LoadOrdersKept; i++)
+        {
+            Assert.Equal("Septim", names.For(["Skyrim.esm", $"Mod{i}.esp"], []).Name(0x0000000F));
+        }
+
+        Assert.Equal("Septim", names.For(["Skyrim.esm"], []).Name(0x0000000F)); // no longer kept, so made again from the plugins read
+        Assert.Equal(1 + GameNames.LoadOrdersKept + 1, names.Plugins(data.Path)!.Count);
+
+        names.Clear(); // a Data folder chosen again reads the folder again
+        Assert.Null(names.For(["Skyrim.esm"], []).Name(0x0000000F));
+    }
+
+    [Fact]
+    public void The_test_saves_load_order_starts_with_the_game()
+    {
 
         var save = SaveFileReader.ReadSave(Ui.Save7);
         Assert.Equal("Skyrim.esm", save.Plugins[0]); // the test save's load order starts with the game

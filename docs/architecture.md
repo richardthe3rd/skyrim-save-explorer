@@ -88,8 +88,9 @@ Format, String Table File Format, File Format Conventions):
   `Lz4Block`). `GameDataFiles.WithArchives` layers loose files, each plugin's `<plugin>.bsa`, then
   `Skyrim - Patch.bsa` and `Skyrim - Interface.bsa`, where Skyrim SE keeps its STRINGS.
 
-In the app, `GameNames` (Services) reads the plugins of each save's load order once (on the worker
-thread that builds the record), with `PluginFormNames.EditorIds` behind them in
+In the app, `GameNames` (Services) reads each plugin once per Data folder (`PluginCache`, on the worker
+thread that builds the record) and renumbers it for each save's load order, so saves from before and after
+a plugin was added share one read of Skyrim.esm; it keeps the last four load orders' names. It puts `PluginFormNames.EditorIds` behind them in
 `LayeredFormNames`: a record the plugins hold without a name
 (no FULL) is shown by its editor ID, marked "(editor ID)". Without a Data folder nothing is named. The same plugins give ingredient effects (`IIngredientEffects`). The Quests tab gets the same
 plugins' objective text; without it an objective is shown by its number. The Map tab places the

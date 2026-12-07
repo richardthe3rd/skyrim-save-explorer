@@ -54,7 +54,9 @@ data table it needs is missing. Trial decoding uses `Try*` methods, not exceptio
 - `PluginFormNames.Load` reads one load order. It renumbers form IDs by the owner's slot (full or FE
   light), looks up localised names in `.STRINGS` and objective text in `.STRINGS` then `.DLSTRINGS`,
   and keeps a status per plugin (Read, NoStrings, Missing, Failed) plus `Problems` notes. A `.STRINGS`
-  file that is missing or cannot be read gives NoStrings with the reason, not Failed.
+  file that is missing or cannot be read gives NoStrings with the reason, not Failed. Given a
+  `PluginCache`, it takes each plugin from there as already read (names and objective text looked up,
+  form IDs as written) and only renumbers it; a plugin that Failed is not kept, so it is tried again.
 - `GameDataFiles.WithArchives` layers loose files, each plugin's `.bsa` (later plugins first), then the
   Patch and Interface BSAs. The first source that has a readable copy of a file serves it: a damaged
   or unreadable copy is passed over for the next source, and the first error is rethrown only when no
@@ -72,7 +74,8 @@ data table it needs is missing. Trial decoding uses `Try*` methods, not exceptio
   shown, or the one still loading, so its names come from the new folder.
 - Selecting a save runs `LoadAsync`, which asks `SaveLoader`. On a worker it builds the record through
   `RecordCache` (8 entries, checked against size and write time) and reads that load order's names,
-  objectives and markers through `GameNames`. The UI thread builds `SaveDetailsViewModel`, then reads the previous
+  objectives and markers through `GameNames` (one `PluginCache` per Data folder; the last four load
+  orders' names). The UI thread builds `SaveDetailsViewModel`, then reads the previous
   save for Changes. `loadVersion` drops stale results.
 - Timeline: one `TimelineViewModel` per character, kept until the next refresh. It reads every save in
   sequence on a worker with `ExplorerSections.None` and no names (no quests, map markers,

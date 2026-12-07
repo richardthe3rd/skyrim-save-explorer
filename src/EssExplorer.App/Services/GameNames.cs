@@ -7,15 +7,28 @@ namespace EssExplorer.App.Services;
 /// <summary>
 /// Names for a save: the game's own plugins (read from the Data folder for the save's load order),
 /// then the editor ID of a record the plugins hold without a name, marked "(editor ID)". With no Data
-/// folder there are no names, and forms show as their IDs. Each load order is read once and kept; thread-safe, since records are
-/// built on worker threads.
+/// folder there are no names, and forms show as their IDs. Each plugin is read once per Data folder
+/// (<see cref="PluginCache"/>), so saves whose load orders differ by a plugin or two share Skyrim.esm and the
+/// rest; the names of the last few load orders are kept. Thread-safe, since records are built on worker threads.
 /// </summary>
 public sealed class GameNames(Func<string?> dataFolder, string language = "English")
 {
     /// <summary>The strings files' language, as in <c>Skyrim_English.STRINGS</c>.</summary>
     public string Language => language;
 
-    private readonly ConcurrentDictionary<string, Lazy<PluginFormNames>> loaded = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Load orders kept. Each holds its own copy of the names, so not every load order met is kept: the shown
+    /// save's and the one before it (Changes) are what is asked for most. Another is made again from the
+    /// plugins already read, which takes no file reads.
+    /// </summary>
+    internal const int LoadOrdersKept = 4;
+
+    private readonly ConcurrentDictionary<string, PluginCache> pluginReads = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lock gate = new();
+    private readonly LinkedList<(string Key, Lazy<PluginFormNames> Names)> loaded = [];
+
+    /// <summary>The plugins read from <paramref name="folder"/> so far, or null if none were.</summary>
+    internal PluginCache? Plugins(string folder) => pluginReads.TryGetValue(folder, out var cache) ? cache : null;
 
     /// <summary>The names for a save with these plugin lists.</summary>
     public IFormNames For(IReadOnlyList<string> plugins, IReadOnlyList<string> lightPlugins)
@@ -50,21 +63,66 @@ public sealed class GameNames(Func<string?> dataFolder, string language = "Engli
         }
 
         var key = string.Join('|', [folder, .. plugins, "*", .. lightPlugins]);
-        var entry = loaded.GetOrAdd(key, _ => new Lazy<PluginFormNames>(
-            () => PluginFormNames.Load(plugins, lightPlugins, GameDataFiles.WithArchives(new FolderDataFiles(folder), plugins.Concat(lightPlugins)), Language),
-            LazyThreadSafetyMode.ExecutionAndPublication));
+        var cache = pluginReads.GetOrAdd(folder, _ => new PluginCache());
+        Lazy<PluginFormNames> entry;
+        lock (gate)
+        {
+            var node = loaded.First;
+            while (node is not null && !string.Equals(node.Value.Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                node = node.Next;
+            }
+
+            if (node is null)
+            {
+                entry = new Lazy<PluginFormNames>(
+                    () => PluginFormNames.Load(plugins, lightPlugins, GameDataFiles.WithArchives(new FolderDataFiles(folder), plugins.Concat(lightPlugins)), Language, cache),
+                    LazyThreadSafetyMode.ExecutionAndPublication);
+                loaded.AddFirst((key, entry));
+                while (loaded.Count > LoadOrdersKept)
+                {
+                    loaded.RemoveLast();
+                }
+            }
+            else
+            {
+                entry = node.Value.Names;
+                loaded.Remove(node);
+                loaded.AddFirst(node);
+            }
+        }
+
         try
         {
-            return entry.Value;
+            return entry.Value; // outside the lock: reading the plugins the first time takes a while
         }
         catch
         {
             // The Lazy keeps its exception: drop it so the next save with this load order tries again.
-            loaded.TryRemove(new KeyValuePair<string, Lazy<PluginFormNames>>(key, entry));
+            lock (gate)
+            {
+                for (var node = loaded.First; node is not null; node = node.Next)
+                {
+                    if (ReferenceEquals(node.Value.Names, entry))
+                    {
+                        loaded.Remove(node);
+                        break;
+                    }
+                }
+            }
+
             throw;
         }
     }
 
     /// <summary>Forget what was read, for example after the Data folder changes.</summary>
-    public void Clear() => loaded.Clear();
+    public void Clear()
+    {
+        lock (gate)
+        {
+            loaded.Clear();
+        }
+
+        pluginReads.Clear();
+    }
 }
