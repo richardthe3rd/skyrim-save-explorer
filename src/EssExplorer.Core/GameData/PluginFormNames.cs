@@ -99,7 +99,11 @@ public sealed partial class PluginFormNames : IFormNames, IQuestObjectives, IMap
     /// <param name="lightPlugins">Light plugins in load order (the save's light plugin list).</param>
     /// <param name="files">The Data folder.</param>
     /// <param name="language">The strings files' language, as in <c>Skyrim_English.STRINGS</c>.</param>
-    public static PluginFormNames Load(IReadOnlyList<string> plugins, IReadOnlyList<string> lightPlugins, IDataFiles files, string language = "English")
+    /// <param name="cache">
+    /// Plugins already read from the same Data folder, for another load order: each plugin is read from
+    /// <paramref name="files"/> only if the cache does not hold it. Null reads every plugin.
+    /// </param>
+    public static PluginFormNames Load(IReadOnlyList<string> plugins, IReadOnlyList<string> lightPlugins, IDataFiles files, string language = "English", PluginCache? cache = null)
     {
         ArgumentNullException.ThrowIfNull(plugins);
         ArgumentNullException.ThrowIfNull(lightPlugins);
@@ -120,90 +124,36 @@ public sealed partial class PluginFormNames : IFormNames, IQuestObjectives, IMap
         foreach (var plugin in plugins.Concat(lightPlugins))
         {
             var (light, index) = slots[plugin];
-            try
-            {
-                result.plugins.Add(result.Add(plugin, slots, files, language) with { Light = light, Index = index });
-            }
-            catch (DecodeException e)
-            {
-                result.Failed(plugin, light, index, e.Message);
-            }
-            catch (IOException e)
-            {
-                result.Failed(plugin, light, index, e.Message);
-            }
-            catch (UnauthorizedAccessException e)
-            {
-                result.Failed(plugin, light, index, e.Message);
-            }
+            var read = cache is null ? PluginRead.From(plugin, files, language) : cache.GetOrRead(plugin, files, language);
+            result.plugins.Add(result.Add(plugin, read, slots) with { Light = light, Index = index });
         }
 
         return result;
     }
 
-    private void Failed(string plugin, bool light, int index, string message)
+    // Renumber one plugin's records for this load order and merge them over the plugins before it.
+    private PluginStatus Add(string plugin, PluginRead read, Dictionary<string, (bool Light, int Index)> slots)
     {
-        problems.Add($"{plugin}: {message}");
-        plugins.Add(new PluginStatus(plugin, light, index, PluginReadResult.Failed, message, 0, 0, false));
-    }
-
-    private PluginStatus Add(string plugin, Dictionary<string, (bool Light, int Index)> slots, IDataFiles files, string language)
-    {
-        PluginHeader header;
-        List<NamedRecord> records;
-        using (var stream = files.Open(plugin))
+        problems.AddRange(read.Problems);
+        if (read.Header is not { } header)
         {
-            if (stream is null)
-            {
-                problems.Add($"{plugin}: not in the Data folder");
-                return new PluginStatus(plugin, false, 0, PluginReadResult.Missing, "not in the Data folder", 0, 0, false);
-            }
-
-            (header, records) = PluginFile.ReadNames(stream);
+            return read.Status;
         }
 
-        var named = 0;
-        string? note = null;
-        Dictionary<uint, string>? strings = null;
-        Dictionary<uint, string>? dlStrings = null;
-        if (header.IsLocalized)
-        {
-            var stringsFile = StringTable.FileName(plugin, language);
-            try
-            {
-                strings = ReadStrings(files, stringsFile, lengthPrefixed: false);
-                note = strings is null ? $"no {stringsFile}, so its names are not shown" : null;
-            }
-            catch (Exception e) when (e is DecodeException or IOException or UnauthorizedAccessException)
-            {
-                // As for a missing file: the plugin's editor IDs, markers and objectives are still kept.
-                note = $"{stringsFile} could not be read, so its names are not shown: {e.Message}";
-            }
-
-            if (note is not null)
-            {
-                problems.Add($"{plugin}: {note}");
-            }
-        }
-
-        foreach (var record in records)
+        foreach (var (record, name, reason, texts) in read.Records)
         {
             if (LoadOrderId(record.FormId, header, plugin, slots) is not { } id)
             {
                 continue;
             }
 
-            if ((record.Name ?? Lookup(strings, record.StringId)) is { Length: > 0 } name)
+            if (name is not null)
             {
                 names[id] = name;
-                named++;
             }
-            else if (record.Marker is null)
+            else if (reason is not null)
             {
-                unnamed[id] = new UnnamedRecord(record.Type, record.EditorId, plugin,
-                    record.StringId == 0 ? "the record has no name (FULL) field"
-                    : strings is null ? "its strings file is missing or unreadable"
-                    : string.Create(CultureInfo.InvariantCulture, $"name string {record.StringId:X8} is not in its strings file"));
+                unnamed[id] = new UnnamedRecord(record.Type, record.EditorId, plugin, reason);
             }
 
             if (record.Item is { } item)
@@ -241,63 +191,157 @@ public sealed partial class PluginFormNames : IFormNames, IQuestObjectives, IMap
                 continue;
             }
 
-            if (record.Type != "QUST")
+            if (texts is not null)
             {
-                continue;
+                // A later plugin's quest record replaces the whole quest, objectives included.
+                objectives[id] = texts;
+            }
+        }
+
+        return read.Status;
+    }
+
+    /// <summary>
+    /// One plugin as read from the Data folder, before its form IDs are renumbered for a load order: its
+    /// header (null if missing or unreadable), records with their names and objective text looked up in its
+    /// strings files, the problems met, and its status (its place in the load order not yet set). It holds
+    /// nothing that depends on the load order, so one read serves every save.
+    /// </summary>
+    internal sealed record PluginRead(PluginHeader? Header, IReadOnlyList<ResolvedRecord> Records, IReadOnlyList<string> Problems, PluginStatus Status)
+    {
+        public static PluginRead From(string plugin, IDataFiles files, string language)
+        {
+            try
+            {
+                return Read(plugin, files, language);
+            }
+            catch (Exception e) when (e is DecodeException or IOException or UnauthorizedAccessException)
+            {
+                return new PluginRead(null, [], [$"{plugin}: {e.Message}"],
+                    new PluginStatus(plugin, false, 0, PluginReadResult.Failed, e.Message, 0, 0, false));
+            }
+        }
+
+        private static PluginRead Read(string plugin, IDataFiles files, string language)
+        {
+            PluginHeader header;
+            List<NamedRecord> records;
+            using (var stream = files.Open(plugin))
+            {
+                if (stream is null)
+                {
+                    return new PluginRead(null, [], [$"{plugin}: not in the Data folder"],
+                        new PluginStatus(plugin, false, 0, PluginReadResult.Missing, "not in the Data folder", 0, 0, false));
+                }
+
+                (header, records) = PluginFile.ReadNames(stream);
             }
 
-            // A later plugin's quest record replaces the whole quest, objectives included.
-            var texts = new Dictionary<int, string>();
-            objectives[id] = texts;
-            foreach (var objective in record.Objectives)
+            var problems = new List<string>();
+            string? note = null;
+            Dictionary<uint, string>? strings = null;
+            Dictionary<uint, string>? dlStrings = null;
+            if (header.IsLocalized)
             {
-                // Which strings file holds objective text is not confirmed (UESP lists general
-                // strings in .STRINGS and journal text in .DLSTRINGS), so look in both.
-                var text = objective.Text ?? Lookup(strings, objective.StringId)
-                    ?? (objective.StringId == 0 || !header.IsLocalized ? null
-                        : Lookup(dlStrings ??= ReadDlStrings(plugin, files, language), objective.StringId));
-                if (!string.IsNullOrEmpty(text))
+                var stringsFile = StringTable.FileName(plugin, language);
+                try
                 {
-                    // The index need not be unique in a record (UESP); the first text is kept.
-                    texts.TryAdd(objective.Index, text);
+                    strings = ReadStrings(files, stringsFile, lengthPrefixed: false);
+                    note = strings is null ? $"no {stringsFile}, so its names are not shown" : null;
+                }
+                catch (Exception e) when (e is DecodeException or IOException or UnauthorizedAccessException)
+                {
+                    // As for a missing file: the plugin's editor IDs, markers and objectives are still kept.
+                    note = $"{stringsFile} could not be read, so its names are not shown: {e.Message}";
+                }
+
+                if (note is not null)
+                {
+                    problems.Add($"{plugin}: {note}");
                 }
             }
+
+            var named = 0;
+            var resolved = new List<ResolvedRecord>(records.Count);
+            foreach (var record in records)
+            {
+                var name = (record.Name ?? Lookup(strings, record.StringId)) is { Length: > 0 } n ? n : null;
+                string? reason = null;
+                if (name is not null)
+                {
+                    named++;
+                }
+                else if (record.Marker is null)
+                {
+                    reason = record.StringId == 0 ? "the record has no name (FULL) field"
+                        : strings is null ? "its strings file is missing or unreadable"
+                        : string.Create(CultureInfo.InvariantCulture, $"name string {record.StringId:X8} is not in its strings file");
+                }
+
+                Dictionary<int, string>? texts = null;
+                if (record.Type == "QUST" && record.Marker is null)
+                {
+                    texts = [];
+                    foreach (var objective in record.Objectives)
+                    {
+                        // Which strings file holds objective text is not confirmed (UESP lists general
+                        // strings in .STRINGS and journal text in .DLSTRINGS), so look in both.
+                        var text = objective.Text ?? Lookup(strings, objective.StringId)
+                            ?? (objective.StringId == 0 || !header.IsLocalized ? null
+                                : Lookup(dlStrings ??= ReadDlStrings(plugin, files, language, problems), objective.StringId));
+                        if (!string.IsNullOrEmpty(text))
+                        {
+                            // The index need not be unique in a record (UESP); the first text is kept.
+                            texts.TryAdd(objective.Index, text);
+                        }
+                    }
+                }
+
+                resolved.Add(new ResolvedRecord(record, name, reason, texts));
+            }
+
+            return new PluginRead(header, resolved, problems,
+                new PluginStatus(plugin, false, 0, note is null ? PluginReadResult.Read : PluginReadResult.NoStrings, note, records.Count, named, header.IsLocalized));
         }
 
-        return new PluginStatus(plugin, false, 0, note is null ? PluginReadResult.Read : PluginReadResult.NoStrings, note, records.Count, named, header.IsLocalized);
+        // Read only when an objective's text is not in .STRINGS, by which time the plugin's names are kept:
+        // a .DLSTRINGS that cannot be read is noted, and the plugin stays read, not Failed.
+        private static Dictionary<uint, string> ReadDlStrings(string plugin, IDataFiles files, string language, List<string> problems)
+        {
+            var name = StringTable.FileName(plugin, language, "DLSTRINGS");
+            try
+            {
+                return ReadStrings(files, name, lengthPrefixed: true) ?? [];
+            }
+            catch (Exception e) when (e is DecodeException or IOException or UnauthorizedAccessException)
+            {
+                problems.Add($"{plugin}: {name} could not be read, so some quest objectives have no text: {e.Message}");
+                return [];
+            }
+        }
+
+        private static string? Lookup(Dictionary<uint, string>? table, uint stringId) =>
+            stringId != 0 && table is not null && table.TryGetValue(stringId, out var s) ? s : null;
+
+        private static Dictionary<uint, string>? ReadStrings(IDataFiles files, string name, bool lengthPrefixed)
+        {
+            using var stream = files.Open(name);
+            if (stream is null)
+            {
+                return null;
+            }
+
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            return StringTable.Read(buffer.ToArray(), lengthPrefixed);
+        }
     }
 
-    // Read only when an objective's text is not in .STRINGS, by which time the plugin's names are kept:
-    // a .DLSTRINGS that cannot be read is noted, and the plugin stays read, not Failed.
-    private Dictionary<uint, string> ReadDlStrings(string plugin, IDataFiles files, string language)
-    {
-        var name = StringTable.FileName(plugin, language, "DLSTRINGS");
-        try
-        {
-            return ReadStrings(files, name, lengthPrefixed: true) ?? [];
-        }
-        catch (Exception e) when (e is DecodeException or IOException or UnauthorizedAccessException)
-        {
-            problems.Add($"{plugin}: {name} could not be read, so some quest objectives have no text: {e.Message}");
-            return [];
-        }
-    }
-
-    private static string? Lookup(Dictionary<uint, string>? table, uint stringId) =>
-        stringId != 0 && table is not null && table.TryGetValue(stringId, out var s) ? s : null;
-
-    private static Dictionary<uint, string>? ReadStrings(IDataFiles files, string name, bool lengthPrefixed)
-    {
-        using var stream = files.Open(name);
-        if (stream is null)
-        {
-            return null;
-        }
-
-        using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
-        return StringTable.Read(buffer.ToArray(), lengthPrefixed);
-    }
+    /// <summary>
+    /// A record with its name looked up (null if it has none), why it has none (null if it has one, or for a
+    /// map marker), and a quest's objective texts by index (QUST records only).
+    /// </summary>
+    internal readonly record struct ResolvedRecord(NamedRecord Record, string? Name, string? UnnamedReason, Dictionary<int, string>? Objectives);
 
     /// <summary>A plugin's form ID as the game numbers it in this load order; null if its owner is not loaded.</summary>
     public static uint? LoadOrderId(uint formId, PluginHeader header, string plugin, IReadOnlyDictionary<string, (bool Light, int Index)> slots)

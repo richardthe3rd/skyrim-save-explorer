@@ -479,6 +479,63 @@ public class GameDataTests
     }
 
     [Fact]
+    public void A_plugin_cache_reads_each_plugin_once_and_renumbers_it_for_each_load_order()
+    {
+        var skyrim = new Plugin().Record("TES4", 0, Header(), flags: 0x1 | 0x80)
+            .Group("WEAP", g => g.Record("WEAP", 0x00012EB7, Named("IronSword", U32(1)))).Bytes();
+        var light = new Plugin().Record("TES4", 0, Header("Skyrim.esm"), flags: 0x200)
+            .Group("ARMO", g => g.Record("ARMO", 0x01000801, Named("CC", Z("Light Armour")))).Bytes();
+        var files = new CountingFiles(new Files(new()
+        {
+            ["Skyrim.esm"] = skyrim,
+            ["ccLight.esl"] = light,
+            [@"Strings\Skyrim_English.STRINGS"] = Table(false, (1, "Iron Sword"u8.ToArray())),
+        }));
+        var cache = new PluginCache();
+
+        // As in two saves of one character: a light plugin added later moves ccLight.esl from FE000 to FE001.
+        var before = PluginFormNames.Load(["Skyrim.esm"], ["ccLight.esl"], files, cache: cache);
+        var after = PluginFormNames.Load(["Skyrim.esm"], ["ccNew.esl", "ccLight.esl"], files, cache: cache);
+
+        Assert.Equal("Light Armour", before.Name(0xFE000801));
+        Assert.Equal("Light Armour", after.Name(0xFE001801));
+        Assert.Null(after.Name(0xFE000801));
+        Assert.Equal("Iron Sword", after.Name(0x00012EB7)); // the strings were looked up when Skyrim.esm was read
+        Assert.Equal(1, files.Opened("Skyrim.esm"));
+        Assert.Equal(1, files.Opened(@"Strings\Skyrim_English.STRINGS"));
+        Assert.Equal(1, files.Opened("ccLight.esl"));
+        Assert.Equal(1, after.Plugins.Single(p => p.Name == "ccLight.esl").Index);
+        Assert.Contains(after.Problems, p => p.StartsWith("ccNew.esl: not in the Data folder", StringComparison.Ordinal));
+        Assert.Equal(before.Problems.Count + 1, after.Problems.Count);
+    }
+
+    [Fact]
+    public void A_plugin_that_failed_to_read_is_not_kept()
+    {
+        var files = new CountingFiles(new Files(new() { ["Bad.esp"] = "GRUP"u8.ToArray().Concat(new byte[40]).ToArray() }));
+        var cache = new PluginCache();
+
+        Assert.Equal(PluginReadResult.Failed, PluginFormNames.Load(["Bad.esp"], [], files, cache: cache).Plugins[0].Result);
+        Assert.Equal(PluginReadResult.Failed, PluginFormNames.Load(["Bad.esp"], [], files, cache: cache).Plugins[0].Result);
+
+        Assert.Equal(2, files.Opened("Bad.esp")); // tried again: the failure may have been passing (a locked file)
+        Assert.Equal(0, cache.Count);
+    }
+
+    private sealed class CountingFiles(IDataFiles inner) : IDataFiles
+    {
+        private readonly Dictionary<string, int> opened = new(StringComparer.OrdinalIgnoreCase);
+
+        public int Opened(string relativePath) => opened.GetValueOrDefault(relativePath);
+
+        public Stream? Open(string relativePath)
+        {
+            opened[relativePath] = Opened(relativePath) + 1;
+            return inner.Open(relativePath);
+        }
+    }
+
+    [Fact]
     public void A_localised_plugin_without_its_strings_is_reported()
     {
         var skyrim = new Plugin().Record("TES4", 0, Header(), flags: 0x81)
