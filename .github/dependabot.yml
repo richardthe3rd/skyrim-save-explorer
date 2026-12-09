@@ -20,6 +20,14 @@ updates:
       tests:
         patterns: ["xunit*", "Microsoft.NET.Test.Sdk"]
     open-pull-requests-limit: 5
+    # Stay on xunit 3 until Avalonia.Headless.XUnit supports xunit 4: 12.2.1 depends on
+    # xunit.v3.extensibility.core 3.2.2, and under xunit 4 the App tests fail at discovery
+    # (MissingMethodException; see #4). Remove this when an Avalonia release targets xunit 4.
+    ignore:
+      - dependency-name: xunit.v3
+        versions: [">= 4.0.0"]
+      - dependency-name: xunit.runner.visualstudio
+        versions: [">= 4.0.0"]
 
   - package-ecosystem: dotnet-sdk
     directory: /
