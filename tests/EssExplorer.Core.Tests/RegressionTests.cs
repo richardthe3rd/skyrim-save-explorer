@@ -197,8 +197,10 @@ public class RegressionTests
         var summary = SaveSummaryReader.Read(path);
         var save = SaveFileReader.ReadSave(path);
         Assert.Equal(save.Header, summary.Header);
-        Assert.Equal(save.ScreenshotRgba, summary.ScreenshotRgba);
-        Assert.Equal(save.Header.ShotWidth * save.Header.ShotHeight * 4, (uint)summary.ScreenshotRgba.Count);
+        Assert.Equal(Thumbnail.FromScreenshot([.. save.ScreenshotRgba], save.Header.ShotWidth, save.Header.ShotHeight).Rgba, summary.Thumbnail.Rgba);
+        // Both test saves have 320x192 screenshots.
+        Assert.Equal((160, 96), (summary.Thumbnail.Width, summary.Thumbnail.Height));
+        Assert.True(summary.Thumbnail.Rgba.Length < 85_000, "a thumbnail stays off the large object heap");
     }
 }
 
