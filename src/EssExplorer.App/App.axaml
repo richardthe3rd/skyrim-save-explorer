@@ -158,7 +158,7 @@
         <DataTemplate x:DataType="x:String">
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Path Width="20" Height="20" Stretch="None" VerticalAlignment="Center"
-                  Data="{ReflectionBinding $parent[TabItem].Tag}" Fill="{ReflectionBinding $parent[TabItem].Foreground}" />
+                  Data="{Binding $parent[TabItem].Tag}" Fill="{Binding $parent[TabItem].Foreground}" />
             <TextBlock Text="{Binding}" VerticalAlignment="Center" />
           </StackPanel>
         </DataTemplate>

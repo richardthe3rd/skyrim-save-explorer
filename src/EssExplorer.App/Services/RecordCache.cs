@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace EssExplorer.App.Services;
 
 /// <summary>
@@ -7,7 +9,9 @@ namespace EssExplorer.App.Services;
 /// threads, and two callers asking for the same file at once share one build.
 /// </summary>
 /// <typeparam name="T">The record type (the app caches <see cref="Core.Explorer.ExplorerRecord"/>).</typeparam>
-public sealed class RecordCache<T>(int capacity)
+// The annotation is what Lazy<T> asks of its T, for trimming: Lazy can make a T with its
+// parameterless constructor, but only when given no factory, and this class always gives one.
+public sealed class RecordCache<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(int capacity)
     where T : class
 {
     private readonly Lock gate = new();
