@@ -29,7 +29,11 @@ Skyrim puts in the file name (stable across in-game renames); files without one 
 player name. The list reads headers only; a save is decoded fully only when picked.
 
 **Self-contained single-file exe (Dec 2026).** `SkyrimSaveExplorer.exe` (win-x64) carries the .NET runtime,
-so no install is needed. Built on every PR as a workflow artifact; a `v*` tag publishes a release.
+so no install is needed. The publish trims the framework to what the app uses and precompiles it
+(ReadyToRun; `EssExplorer.App.csproj`, Dec 2026): on linux-x64 the exe went from 49 to 37 MB and the
+window appeared in 0.5 s, not 1.1 s. Trimming without ReadyToRun starts more slowly than neither, so the
+two go together. Trimming needs code it can follow: compiled bindings, no reflection on app types; the
+trim analyser runs on every build. Built on every PR as a workflow artifact; a `v*` tag publishes a release.
 The exe carries Windows version info (company, product, copyright, repository URL in Comments) from
 `Directory.Build.props`. It is not code-signed, so Windows still reports "Unknown publisher".
 
