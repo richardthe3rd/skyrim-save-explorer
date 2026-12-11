@@ -52,10 +52,11 @@ jobs:
       # Analysers and code style run in the build (warnings are errors); this checks layout.
       - run: dotnet format EssExplorer.slnx --verify-no-changes --no-restore
       - run: dotnet build EssExplorer.slnx -c Release --no-restore
-      - run: dotnet test EssExplorer.slnx -c Release --no-build
+      # -p:SlowTests=true: also the tests a local run leaves out (Category=Slow, see the Core test project).
+      - run: dotnet test EssExplorer.slnx -c Release --no-build -p:SlowTests=true
         if: matrix.os != 'ubuntu-latest'
       # Coverage is an indication of what the tests reach, not a target: nothing fails on it.
-      - run: dotnet test EssExplorer.slnx -c Release --no-build --collect "Code Coverage;Format=cobertura" --results-directory coverage
+      - run: dotnet test EssExplorer.slnx -c Release --no-build -p:SlowTests=true --collect "Code Coverage;Format=cobertura" --results-directory coverage
         if: matrix.os == 'ubuntu-latest'
       - name: Coverage report
         if: matrix.os == 'ubuntu-latest'

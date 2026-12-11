@@ -1,0 +1,6 @@
+{
+  "stryker-config": {
+    "project": "EssExplorer.Core.csproj",
+    "test-case-filter": "Category!=Slow"
+  }
+}

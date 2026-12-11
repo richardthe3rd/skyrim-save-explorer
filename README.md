@@ -39,6 +39,9 @@ dotnet run --project src/EssExplorer.App
 
 Analysers run in the build with warnings as errors; CI also runs `dotnet format --verify-no-changes`.
 
+A plain `dotnet test` leaves out the slow tests (`[Trait("Category", "Slow")]`: the corrupted-file fuzz test,
+most of the Core suite's time). CI runs them; to run them locally, add `-p:SlowTests=true`.
+
 Code coverage, as an indication of what the tests reach (not a target; nothing fails on it). CI puts the
 summary on each run's page and the HTML report in the `coverage-report` artifact; the badge is main's line coverage.
 

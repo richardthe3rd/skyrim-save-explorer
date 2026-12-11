@@ -432,3 +432,6 @@ mutants/
 
 # Code coverage output (README: Build and test)
 /coverage/
+
+# Stryker.NET reports
+StrykerOutput/
