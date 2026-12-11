@@ -15,7 +15,7 @@ See also [design.md](design.md): the design as the code implements it, component
 ## Data flow
 
 ```
-Saves folder ──SaveCatalog.Scan──► SaveSummary (header + screenshot, no body)   [fast, every .ess]
+Saves folder ──SaveCatalog.Scan──► SaveSummary (header + thumbnail, no body)    [fast, every .ess]
                                      │ grouped by character ID in the file name
                                      ▼
                               CharacterViewModel / SaveViewModel   (picker, save strip)

@@ -30,7 +30,7 @@ public sealed class SaveViewModel
         SavedAt = h.TryGetSavedAt(out var utc) ? Formats.SavedAt(utc) : "Save time unreadable";
         Played = $"{Formats.PlayTime(h.GameDate)} played";
         thumbnail = new(
-            () => Screenshots.ToBitmap(summary.ScreenshotRgba, h.ShotWidth, h.ShotHeight),
+            () => Screenshots.ToBitmap(summary.Thumbnail.Rgba, (uint)summary.Thumbnail.Width, (uint)summary.Thumbnail.Height),
             LazyThreadSafetyMode.None);
     }
 
@@ -50,6 +50,6 @@ public sealed class SaveViewModel
 
     public string Played { get; }
 
-    /// <summary>The header screenshot, made on first use.</summary>
+    /// <summary>The header screenshot, scaled down (<see cref="Core.Decoding.Thumbnail"/>), made on first use.</summary>
     public Bitmap? Thumbnail => thumbnail.Value;
 }

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -575,8 +576,68 @@ public static class SaveFileReader
     }
 }
 
-/// <summary>A save's header and screenshot, read without decompressing the body.</summary>
-public sealed record SaveSummary(string Path, Header Header, IReadOnlyList<byte> ScreenshotRgba);
+/// <summary>
+/// A save's header and a small copy of its screenshot, read without decompressing the body. The list keeps one
+/// of these for every save in the folder, so it holds a <see cref="Thumbnail"/>, not the screenshot itself.
+/// </summary>
+public sealed record SaveSummary(string Path, Header Header, Thumbnail Thumbnail);
+
+/// <summary>
+/// A save's screenshot scaled down for lists: RGBA rows, <see cref="Width"/> by <see cref="Height"/>. A 320x192
+/// screenshot (240 KB) becomes 160x96 (60 KB), which is enough for a 88-pixel-wide picture at twice the
+/// screen's scale, and stays below the .NET large object heap's 85,000 bytes, so hundreds of saves do not
+/// fragment it.
+/// </summary>
+public sealed record Thumbnail(int Width, int Height, byte[] Rgba)
+{
+    /// <summary>The widest thumbnail made, in pixels.</summary>
+    public const int MaxWidth = 160;
+
+    public static readonly Thumbnail Empty = new(0, 0, []);
+
+    /// <summary>
+    /// Scale <paramref name="rgba"/> (rows of <paramref name="width"/> pixels) down by the smallest whole factor that
+    /// makes it at most <paramref name="maxWidth"/> wide, each pixel the rounded mean of the block it covers. Pixels
+    /// left over at the right and bottom edges are dropped. A screenshot of the wrong length, or with no pixels, gives
+    /// <see cref="Empty"/>.
+    /// </summary>
+    public static Thumbnail FromScreenshot(ReadOnlySpan<byte> rgba, uint width, uint height, int maxWidth = MaxWidth)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxWidth, 1);
+        if (width == 0 || height == 0 || width > 1 << 16 || height > 1 << 16 || (ulong)rgba.Length != (ulong)width * height * 4)
+        {
+            return Empty;
+        }
+
+        var (w, h) = ((int)width, (int)height);
+        var factor = Math.Min((w + maxWidth - 1) / maxWidth, h); // never fewer than one row
+        var (tw, th) = (w / factor, h / factor);
+        var output = new byte[tw * th * 4];
+        var area = factor * factor;
+        for (var ty = 0; ty < th; ty++)
+        {
+            for (var tx = 0; tx < tw; tx++)
+            {
+                for (var c = 0; c < 4; c++)
+                {
+                    var sum = 0;
+                    for (var dy = 0; dy < factor; dy++)
+                    {
+                        var row = (((ty * factor) + dy) * w) + (tx * factor);
+                        for (var dx = 0; dx < factor; dx++)
+                        {
+                            sum += rgba[((row + dx) * 4) + c];
+                        }
+                    }
+
+                    output[(((ty * tw) + tx) * 4) + c] = (byte)((sum + (area / 2)) / area);
+                }
+            }
+        }
+
+        return new Thumbnail(tw, th, output);
+    }
+}
 
 /// <summary>
 /// Reads only the start of a save (magic, header, screenshot): enough to list saves quickly.
@@ -612,7 +673,22 @@ public static class SaveSummaryReader
                 CultureInfo.InvariantCulture, $"screenshot {header.ShotWidth}x{header.ShotHeight} is too large"));
         }
 
-        return new SaveSummary(path, header, ReadExactly(stream, (int)shotBytes));
+        // The screenshot is read into a pooled buffer and only the thumbnail is kept.
+        var shot = ArrayPool<byte>.Shared.Rent((int)shotBytes);
+        try
+        {
+            var got = stream.ReadAtLeast(shot.AsSpan(0, (int)shotBytes), (int)shotBytes, throwOnEndOfStream: false);
+            if (got != shotBytes)
+            {
+                throw Truncated(got, (int)shotBytes);
+            }
+
+            return new SaveSummary(path, header, Thumbnail.FromScreenshot(shot.AsSpan(0, (int)shotBytes), header.ShotWidth, header.ShotHeight));
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(shot);
+        }
     }
 
     private static byte[] ReadExactly(Stream stream, int n)
@@ -621,10 +697,12 @@ public static class SaveSummaryReader
         var got = stream.ReadAtLeast(buffer, n, throwOnEndOfStream: false);
         if (got != n)
         {
-            throw new DecodeException(string.Create(
-                CultureInfo.InvariantCulture, $"file ends after {got} of {n} bytes (header or screenshot)"));
+            throw Truncated(got, n);
         }
 
         return buffer;
     }
+
+    private static DecodeException Truncated(int got, int n) => new(string.Create(
+        CultureInfo.InvariantCulture, $"file ends after {got} of {n} bytes (header or screenshot)"));
 }

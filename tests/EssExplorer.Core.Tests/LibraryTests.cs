@@ -104,6 +104,39 @@ public class LibraryTests
     }
 
     [Fact]
+    public void Thumbnail_is_the_rounded_mean_of_each_block()
+    {
+        // 4x2 pixels, at most 2 wide: factor 2, so two pixels, each the mean of a 2x2 block.
+        byte[] rgba =
+        [
+            0, 10, 100, 255,   2, 10, 100, 255,   50, 0, 0, 255,   51, 0, 0, 255,
+            0, 11, 100, 255,   2, 10, 101, 255,   50, 0, 0, 255,   50, 0, 0, 255,
+        ];
+        var t = Thumbnail.FromScreenshot(rgba, 4, 2, maxWidth: 2);
+        Assert.Equal((2, 1), (t.Width, t.Height));
+        Assert.Equal(new byte[] { 1, 10, 100, 255, 50, 0, 0, 255 }, t.Rgba); // 1.0, 10.25, 100.25; 50.25
+    }
+
+    [Theory]
+    [InlineData(320u, 192u, 160, 160, 96)] // the size in the saves seen
+    [InlineData(160u, 96u, 160, 160, 96)] // small enough already
+    [InlineData(330u, 200u, 160, 110, 66)] // factor 3; the column and two rows left over are dropped
+    [InlineData(1000u, 2u, 1, 500, 1)] // the factor is capped at the height, so there is always a row
+    public void Thumbnail_size(uint width, uint height, int maxWidth, int expectedWidth, int expectedHeight)
+    {
+        var t = Thumbnail.FromScreenshot(new byte[width * height * 4], width, height, maxWidth);
+        Assert.Equal((expectedWidth, expectedHeight), (t.Width, t.Height));
+        Assert.Equal(expectedWidth * expectedHeight * 4, t.Rgba.Length);
+    }
+
+    [Fact]
+    public void Screenshot_of_the_wrong_length_has_no_thumbnail()
+    {
+        Assert.Same(Thumbnail.Empty, Thumbnail.FromScreenshot(new byte[10], 4, 2));
+        Assert.Same(Thumbnail.Empty, Thumbnail.FromScreenshot([], 0, 0));
+    }
+
+    [Fact]
     public void Screenshot_size_that_overflows_is_a_decode_error()
     {
         // Width and height 0x80000000: 4 * w * h wraps to 0 in 64 bits.
