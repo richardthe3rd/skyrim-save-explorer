@@ -342,4 +342,49 @@ public class LibraryTests
         Assert.Equal(candidates.Distinct().Count(), candidates.Count);
         Assert.Equal(SteamRoot, candidates[0]);
     }
+
+    [Theory]
+    [InlineData(".steam", "steam")] // native client
+    [InlineData(".local", "share", "Steam")] // native client, newer layout
+    [InlineData(".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam")] // Flatpak
+    [InlineData("snap", "steam", "common", ".local", "share", "Steam")] // Snap
+    public void Off_Windows_the_game_is_found_under_each_Steam_clients_folder(params string[] steam)
+    {
+        var home = Path.Combine("home", "player");
+        var root = Path.Combine([home, .. steam]);
+        var disk = new FakeDisk();
+        disk.Game(root, "steamapps", "common", "Skyrim Special Edition");
+
+        var search = new GameSearch([], GameFolders.LinuxSteamRoots(home), []);
+
+        Assert.Equal(Data(root, "steamapps", "common", "Skyrim Special Edition"), GameFolders.FindDataFolder(search, disk));
+    }
+
+    [Fact]
+    public void The_default_saves_folder_is_the_Proton_prefixs_off_Windows_only()
+    {
+        var documents = Path.Combine("home", "player", "Documents");
+        var home = GameFolders.SavesFolder(documents);
+        var proton = Path.Combine(
+            SteamRoot, "steamapps", "compatdata", "489830", "pfx", "drive_c", "users", "steamuser", "Documents",
+            "My Games", "Skyrim Special Edition", "Saves");
+        var disk = new FakeDisk();
+
+        Assert.Equal(home, GameFolders.DefaultSavesFolder(windows: false, [SteamRoot], documents, disk)); // no prefix yet
+        disk.Folders.Add(proton);
+        Assert.Equal(proton, GameFolders.DefaultSavesFolder(windows: false, [SteamRoot], documents, disk));
+        Assert.Equal(home, GameFolders.DefaultSavesFolder(windows: true, [SteamRoot], documents, disk));
+    }
+
+    [Fact]
+    public void Windows_registry_values_name_this_games_Steam_and_GOG_entries()
+    {
+        var keys = GameFolders.WindowsGameFolderValues.Select(v => v.Key).ToList();
+
+        Assert.Equal(2, keys.Count(k => k.EndsWith(@"\Steam App 489830", StringComparison.Ordinal)));
+        Assert.Equal(2, keys.Count(k => k.EndsWith(@"\GOG.com\Games\1711230643", StringComparison.Ordinal)));
+        Assert.Equal(2, keys.Count(k => k.EndsWith(@"\Bethesda Softworks\Skyrim Special Edition", StringComparison.Ordinal)));
+        Assert.All(GameFolders.WindowsGameFolderValues, v => Assert.StartsWith(@"HKEY_LOCAL_MACHINE\SOFTWARE\", v.Key, StringComparison.Ordinal));
+        Assert.Equal((@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath"), GameFolders.WindowsSteamRootValues[0]); // the current Steam folder first
+    }
 }

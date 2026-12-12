@@ -23,11 +23,8 @@ public interface IGameLocator
 /// </summary>
 public sealed class GameLocator : IGameLocator
 {
-    // Off Windows the game runs under Proton, which keeps its Documents folder inside the game's Wine
-    // prefix; the home Documents folder is only the fallback.
-    public string DefaultSavesFolder =>
-        (OperatingSystem.IsWindows() ? null : GameFolders.ProtonSavesFolder(Search().SteamRoots, new DiskProbe()))
-        ?? GameFolders.SavesFolder(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+    public string DefaultSavesFolder => GameFolders.DefaultSavesFolder(
+        OperatingSystem.IsWindows(), Search().SteamRoots, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), new DiskProbe());
 
     public DataFolderSearch FindDataFolder() => GameFolders.Search(Search(), new DiskProbe());
 
@@ -35,41 +32,14 @@ public sealed class GameLocator : IGameLocator
     {
         if (OperatingSystem.IsWindows())
         {
-            return new GameSearch(WindowsGameFolders(), WindowsSteamRoots(), FixedDrives());
+            return new GameSearch(Values(GameFolders.WindowsGameFolderValues), Values(GameFolders.WindowsSteamRootValues), FixedDrives());
         }
 
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        return new GameSearch(
-            [],
-            [
-                Path.Combine(home, ".steam", "steam"),
-                Path.Combine(home, ".local", "share", "Steam"),
-                Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
-                Path.Combine(home, "snap", "steam", "common", ".local", "share", "Steam"),
-            ],
-            []);
+        return new GameSearch([], GameFolders.LinuxSteamRoots(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), []);
     }
 
     [SupportedOSPlatform("windows")]
-    private static List<string> WindowsGameFolders() =>
-        Values(
-            (@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Bethesda Softworks\Skyrim Special Edition", "Installed Path"),
-            (@"HKEY_LOCAL_MACHINE\SOFTWARE\Bethesda Softworks\Skyrim Special Edition", "Installed Path"),
-            (@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App " + GameFolders.SkyrimSeAppId, "InstallLocation"),
-            (@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App " + GameFolders.SkyrimSeAppId, "InstallLocation"),
-            (@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\GOG.com\Games\" + GameFolders.SkyrimGogId, "path"),
-            (@"HKEY_LOCAL_MACHINE\SOFTWARE\GOG.com\Games\" + GameFolders.SkyrimGogId, "path"));
-
-    // HKCU holds the current Steam folder (forward slashes); HKLM is written by the installer.
-    [SupportedOSPlatform("windows")]
-    private static List<string> WindowsSteamRoots() =>
-        Values(
-            (@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath"),
-            (@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
-            (@"HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam", "InstallPath"));
-
-    [SupportedOSPlatform("windows")]
-    private static List<string> Values(params (string Key, string Name)[] entries)
+    private static List<string> Values(IReadOnlyList<(string Key, string Name)> entries)
     {
         var result = new List<string>();
         foreach (var (key, name) in entries)
