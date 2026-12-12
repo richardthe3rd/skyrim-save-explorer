@@ -95,11 +95,11 @@ public class SaveFileTests
     [Fact]
     public void Inflate_refuses_a_size_the_input_cannot_reach()
     {
-        // 11 bytes of zlib may declare at most 11 * 1032 + 64 = 11,416 bytes.
+        // n bytes of zlib may declare at most n * 1032 + 64 bytes. The compressed length depends on the
+        // platform's zlib, so it is taken from the stream rather than written in.
         var packed = Zlib(new byte[5]);
-        Assert.Equal(11, packed.Length);
-        var limit = (11 * 1032) + 64;
-        Fails(() => SaveFileReader.Inflate(packed, limit + 1, "t"), $"t: zlib: declared size {limit + 1} cannot come from 11 bytes");
+        var limit = (packed.Length * 1032) + 64;
+        Fails(() => SaveFileReader.Inflate(packed, limit + 1, "t"), $"t: zlib: declared size {limit + 1} cannot come from {packed.Length} bytes");
         Fails(() => SaveFileReader.Inflate(packed, limit, "t"), "inflated to 5 bytes"); // allowed, then too short
     }
 
