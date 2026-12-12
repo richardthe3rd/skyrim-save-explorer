@@ -125,7 +125,7 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         Level = h.Level;
         Race = h.Race.EndsWith("Race", StringComparison.Ordinal) ? h.Race[..^4] : h.Race;
         Location = h.Location;
-        PlayTime = Formats.PlayTime(h.Playtime);
+        PlayTime = Formats.PlayTime(h.Played, h.Playtime);
         Experience = new Meter("Level progress", h.Xp, h.XpNeeded, $"{h.Xp:0} / {h.XpNeeded:0} XP");
         PlayerStateError = record.PlayerStateError;
 
@@ -370,7 +370,7 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         var h = record.Header;
         yield return new LabelValue("Race", h.Race.EndsWith("Race", StringComparison.Ordinal) ? h.Race[..^4] : h.Race);
         yield return new LabelValue("Location", h.Location);
-        yield return new LabelValue("Play time", Formats.PlayTime(h.Playtime));
+        yield return new LabelValue("Play time", Formats.PlayTime(h.Played, h.Playtime));
         if (record.GameTime is { } g)
         {
             yield return new LabelValue("In-game date", $"{g.Day} {g.Month} {g.Year}, {g.Time}");
@@ -575,9 +575,6 @@ public static partial class Formats
     [GeneratedRegex(@"^[0-9A-F]{8}( r\d+)?$", RegexOptions.CultureInvariant)]
     private static partial Regex FormIdPattern();
 
-    [GeneratedRegex(@"^(?<name>.+) mag (?<mag>\S+) dur (?<dur>\d+)s$", RegexOptions.CultureInvariant)]
-    private static partial Regex MadeEffectPattern();
-
     [GeneratedRegex(@"\s", RegexOptions.CultureInvariant)]
     private static partial Regex Whitespace();
 
@@ -617,31 +614,16 @@ public static partial class Formats
     /// <summary>The explorer's heuristic for quests a player would recognise: a spaced name, not an editor ID.</summary>
     public static bool IsNamedQuest(string s) => !IsEditorId(s) && Whitespace().IsMatch(s) && !InternalQuestPrefix().IsMatch(s);
 
-    /// <summary>A player-made item's effect, "Resist Fire mag 13 dur 60s", as "Resist Fire 13 for 60 s".</summary>
-    public static string MadeEffect(string explorerValue)
+    /// <summary>A player-made item's effect as "Resist Fire 13 for 60 s" (no duration when it is 0).</summary>
+    public static string Effect(MadeEffect effect)
     {
-        ArgumentNullException.ThrowIfNull(explorerValue);
-        var m = MadeEffectPattern().Match(explorerValue);
-        if (!m.Success)
-        {
-            return explorerValue;
-        }
-
-        var dur = m.Groups["dur"].Value;
-        return $"{m.Groups["name"].Value} {m.Groups["mag"].Value}" + (dur == "0" ? "" : $" for {dur} s");
+        ArgumentNullException.ThrowIfNull(effect);
+        return $"{effect.Name} {Number(effect.Magnitude)}" + (effect.Duration == 0 ? "" : $" for {effect.Duration} s");
     }
 
-    /// <summary>The header's play time "hhh.mm.ss" as "18 h 14 min".</summary>
-    public static string PlayTime(string headerValue)
-    {
-        ArgumentNullException.ThrowIfNull(headerValue);
-        var parts = headerValue.Split('.');
-        return parts.Length == 3
-            && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var h)
-            && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var m)
-            ? $"{h} h {m:00} min"
-            : headerValue;
-    }
+    /// <summary>The time played as "18 h 14 min"; the header's own text when it could not be read.</summary>
+    public static string PlayTime(TimeSpan? played, string headerValue) =>
+        played is { } t ? $"{(long)t.TotalHours} h {t.Minutes:00} min" : headerValue;
 
     public static string SavedAt(DateTime utc) =>
         utc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.CurrentCulture);

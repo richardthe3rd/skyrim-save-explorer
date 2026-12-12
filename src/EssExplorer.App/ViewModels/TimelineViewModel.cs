@@ -65,7 +65,7 @@ public sealed record TimelinePoint(
 
         return new TimelinePoint(
             title,
-            PlayedHours(h.Playtime),
+            h.Played?.TotalHours ?? 0,
             Formats.SavedAt(h.SavedUtc),
             h.Level,
             h.Location,
@@ -75,19 +75,6 @@ public sealed record TimelinePoint(
             WorldPosition = MapViewModel.WorldPosition(record),
             Statistics = statistics,
         };
-    }
-
-    /// <summary>The header's play time "hhh.mm.ss" in hours.</summary>
-    public static double PlayedHours(string playtime)
-    {
-        ArgumentNullException.ThrowIfNull(playtime);
-        var p = playtime.Split('.');
-        return p.Length == 3
-            && int.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out var h)
-            && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out var m)
-            && int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out var s)
-            ? h + (m / 60.0) + (s / 3600.0)
-            : 0;
     }
 }
 

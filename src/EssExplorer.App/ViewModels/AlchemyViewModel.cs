@@ -100,7 +100,7 @@ public sealed partial class AlchemyViewModel : ObservableObject
 
     private MadeItem MadeRow(PlayerMadeItem item)
     {
-        var effects = string.Join("; ", item.Effects.Select(Formats.MadeEffect));
+        var effects = string.Join("; ", item.Effects.Select(Formats.Effect));
         return new MadeItem(effects, held.TryGetValue(item.Id, out var n) ? $"{item.Id} · {Formats.Number(n)} held" : item.Id);
     }
 

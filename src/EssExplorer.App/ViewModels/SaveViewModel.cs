@@ -28,7 +28,7 @@ public sealed class SaveViewModel
         ReportTitle = name is null ? $"Save {h.SaveNumber} (renamed file)" : Title;
         Subtitle = $"Level {h.PlayerLevel} · {h.PlayerLocation}";
         SavedAt = h.TryGetSavedAt(out var utc) ? Formats.SavedAt(utc) : "Save time unreadable";
-        Played = $"{Formats.PlayTime(h.GameDate)} played";
+        Played = $"{Formats.PlayTime(h.Played, h.GameDate)} played";
         thumbnail = new(
             () => Screenshots.ToBitmap(summary.Thumbnail.Rgba, (uint)summary.Thumbnail.Width, (uint)summary.Thumbnail.Height),
             LazyThreadSafetyMode.None);
