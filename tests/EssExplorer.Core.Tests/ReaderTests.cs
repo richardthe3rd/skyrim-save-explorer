@@ -148,6 +148,13 @@ public class ReaderTests
         Fails(() => new Reader(Cat(U16(3), [0x61, 0x62])).WString(), "need 3 bytes, 2 left");
     }
 
+    [Fact]
+    public void WString_maps_only_0x80_to_0x9F_through_the_windows_1252_table()
+    {
+        // 0x7F and 0xA0 are the same code point in Windows-1252 and Unicode; 0x80 and 0x9F are not.
+        Assert.Equal("\u007F€Ÿ\u00A0ÿ", new Reader(Cat(U16(5), [0x7F, 0x80, 0x9F, 0xA0, 0xFF])).WString());
+    }
+
     [Theory]
     [InlineData(0x00, 0)]
     [InlineData(0xFC, 63)] // the largest one-byte value

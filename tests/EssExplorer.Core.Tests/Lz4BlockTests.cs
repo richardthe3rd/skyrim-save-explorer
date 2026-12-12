@@ -76,6 +76,15 @@ public class Lz4BlockTests
     }
 
     [Fact]
+    public void A_block_may_end_with_a_match()
+    {
+        // The format says the last sequence is literals only; the decoder (like the reference decoder)
+        // also accepts a block whose last sequence ends with its match.
+        var src = Cat([0x20], Text("ab"), U16(2));
+        Assert.Equal(Text("ababab"), Lz4Block.Decompress(src, 6));
+    }
+
+    [Fact]
     public void Match_offset_is_little_endian()
     {
         var literals = Enumerable.Range(0, 300).Select(i => (byte)i).ToArray();

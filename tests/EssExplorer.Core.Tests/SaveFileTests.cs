@@ -128,6 +128,91 @@ public class SaveFileTests
         Fails(() => SaveFileReader.DecodeFile(blob), "global data type 1000 appears twice");
     }
 
+    /// <summary>
+    /// Where the File Location Table starts in <see cref="EssBuild.Build"/>'s file: after the magic,
+    /// header size and header (no screenshot), then formVersion (1), pluginInfoSize (4) and the plugin
+    /// info (count 1, "Skyrim.esm" as a wstring, and an empty light plugin list: 15).
+    /// </summary>
+    private static int FltOffset() => HeaderSizeOffset + 4 + EssBuild.Header().Length + 1 + 4 + 15;
+
+    [Theory]
+    [InlineData(0, "formIDArrayCount expected at")]
+    [InlineData(1, "unknown3TableSize expected at")]
+    [InlineData(2, "globalDataTable1 expected at")]
+    [InlineData(3, "globalDataTable2 expected at")]
+    [InlineData(4, "changeForms expected at")]
+    [InlineData(5, "globalDataTable3 expected at")]
+    public void Every_offset_in_the_file_location_table_is_checked(int index, string message)
+    {
+        // UESP order: formIDArrayCountOffset, unknownTable3Offset, globalDataTable1Offset,
+        // globalDataTable2Offset, changeFormsOffset, globalDataTable3Offset.
+        var blob = Build();
+        var at = FltOffset() + (4 * index);
+        var offset = BitConverter.ToUInt32(blob, at);
+        U32(offset + 1).CopyTo(blob, at);
+        Fails(() => SaveFileReader.DecodeFile(blob), $"{message} 0x{offset + 1:X} (File Location Table)");
+    }
+
+    [Fact]
+    public void The_file_location_table_is_where_the_test_file_says()
+    {
+        var blob = Build();
+        var flt = SaveFileReader.DecodeFile(blob).FileLocationTable;
+        Assert.Equal(flt.FormIdArrayCountOffset, BitConverter.ToUInt32(blob, FltOffset()));
+        Assert.Equal(flt.GlobalDataTable3Offset, BitConverter.ToUInt32(blob, FltOffset() + 20));
+    }
+
+    [Fact]
+    public void Bytes_after_the_unknown3_table_are_refused()
+    {
+        Fails(() => SaveFileReader.DecodeFile(Cat(Build(), [0])), "1 unread bytes");
+    }
+
+    [Fact]
+    public void The_unknown3_table_must_fill_its_stated_size()
+    {
+        // unknown3TableSize, then count 1 and the wstring "x"; one extra byte inside the stated size.
+        var blob = Patch(Build(), Cat(U32(7), U32(1), WString("x")), Cat(U32(8), U32(1), WString("x")));
+        Fails(() => SaveFileReader.DecodeFile(Cat(blob, [0])), "1 unread bytes in unknown3Table");
+    }
+
+    [Fact]
+    public void Header_size_of_exactly_four_still_checks_the_version_first()
+    {
+        var blob = Build();
+        U32(4).CopyTo(blob, HeaderSizeOffset);
+        U32(9).CopyTo(blob, HeaderSizeOffset + 4);
+        Fails(() => SaveFileReader.DecodeFile(blob), "header version 9 (a Skyrim Legendary Edition save)");
+    }
+
+    [Fact]
+    public void Plugin_info_size_mismatch_gives_both_sizes()
+    {
+        // The plugin info is 15 bytes (see FltOffset).
+        Fails(() => SaveFileReader.DecodeFile(Build(pluginInfoSizeDelta: 2)), "plugin info is 15 bytes, pluginInfoSize says 17");
+    }
+
+    [Fact]
+    public void Change_form_type_49_is_the_first_outside_the_table()
+    {
+        // UESP lists 49 change form types, 0-48.
+        var last = ChangeFormRecord(R(1), 0, 48, []);
+        Assert.Single(SaveFileReader.DecodeFile(Build(changeForms: [last])).ChangeForms);
+        var past = ChangeFormRecord(R(1), 0, 49, []);
+        Fails(() => SaveFileReader.DecodeFile(Build(changeForms: [past])), "change form type 49 outside 0-48");
+    }
+
+    [Fact]
+    public void Save_time_is_valid_up_to_the_last_tick_of_9999()
+    {
+        // FILETIME counts 100 ns ticks from 1601-01-01 UTC; DateTime ends at 9999-12-31 23:59:59.9999999.
+        var lastTick = (ulong)(DateTime.MaxValue.Ticks - new DateTime(1601, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks);
+        var lastMicrosecond = lastTick / 10 * 10;
+        Assert.True(SaveFileReader.DecodeFile(Build(filetime: lastMicrosecond)).Header.TryGetSavedAt(out var at));
+        Assert.Equal(new DateTime(9999, 12, 31, 23, 59, 59, DateTimeKind.Utc).AddTicks(9_999_990), at);
+        Assert.False(SaveFileReader.DecodeFile(Build(filetime: lastMicrosecond + 10)).Header.TryGetSavedAt(out _));
+    }
+
     [Fact]
     public void Summary_of_a_file_cut_inside_the_screenshot_says_how_much_was_read()
     {
