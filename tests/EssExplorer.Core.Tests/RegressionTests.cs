@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text.Json;
 using EssExplorer.Core.Decoding;
@@ -8,7 +9,8 @@ namespace EssExplorer.Core.Tests;
 /// <summary>
 /// Real saves (testdata/saves) against the Python reference decoder's output for them
 /// (testdata/reference, written by tools/regenerate-reference.sh). The decoder's JSON must match
-/// byte for byte; the explorer record must match value for value.
+/// byte for byte; the explorer record must match value for value. Each save is read, and its explorer
+/// record built, once for the whole class (<see cref="RealSaves"/>).
 /// </summary>
 public class RegressionTests
 {
@@ -34,7 +36,7 @@ public class RegressionTests
     [MemberData(nameof(Saves))]
     public void Decoder_output_is_identical_to_the_reference(string name)
     {
-        var save = SaveFileReader.ReadSave(TestData.Save(name));
+        var save = RealSaves.Save(name);
         var types = ChangeFlags.ChangeFormTypes.ToHashSet(StringComparer.Ordinal);
         var actual = JsonOut.Dumps(SaveDecoder.Decode(save, types), null) + "\n";
         var expected = ReadGz(Path.Combine(TestData.ReferenceDir, name + ".decode.json.gz"));
@@ -57,7 +59,7 @@ public class RegressionTests
     [MemberData(nameof(Saves))]
     public void Explorer_record_matches_the_reference(string name)
     {
-        var record = new ExplorerData().Build(TestData.Save(name));
+        var record = RealSaves.Explorer(name).ToRecord();
         using var expected = JsonDocument.Parse(ReadGz(Path.Combine(TestData.ReferenceDir, name + ".explorer.json.gz")));
         using var actual = JsonDocument.Parse(JsonOut.Dumps(record, 1, ensureAscii: true));
         var diffs = new List<string>();
@@ -69,8 +71,8 @@ public class RegressionTests
     [MemberData(nameof(Saves))]
     public void Leaving_out_the_costly_sections_changes_nothing_else(string name)
     {
-        var save = SaveFileReader.ReadSave(TestData.Save(name));
-        var all = new ExplorerData().Read(save);
+        var save = RealSaves.Save(name);
+        var all = RealSaves.Explorer(name);
         var light = new ExplorerData().Read(save, ExplorerSections.None);
 
         Assert.Empty(light.Quests);
@@ -92,7 +94,7 @@ public class RegressionTests
     {
         // Every REFR / NPC_ / QUST / FLST body is consumed to its last byte, and every ACHR's
         // documented part decodes except those carrying PackageData (layout undocumented).
-        var save = SaveFileReader.ReadSave(TestData.Save(name));
+        var save = RealSaves.Save(name);
         var ctx = new DecodeContext(save.Resolver);
         var failures = new List<string>();
         foreach (var cf in save.ChangeForms.Where(cf => cf.Type is "REFR" or "NPC_" or "QUST" or "FLST" or "ACHR"))
@@ -120,7 +122,7 @@ public class RegressionTests
     {
         // 500 randomly corrupted change forms: decoding may succeed or throw DecodeException,
         // never anything else (an index error or overflow would mean an unchecked read).
-        var save = SaveFileReader.ReadSave(TestData.Save(name));
+        var save = RealSaves.Save(name);
         var ctx = new DecodeContext(save.Resolver);
         var forms = save.ChangeForms.Where(cf => SaveDecoder.DecodedTypes.Contains(cf.Type)).ToList();
         var rng = new Random(20261127);
@@ -153,8 +155,13 @@ public class RegressionTests
         }
     }
 
+    /// <summary>
+    /// 100 corruptions of the header and File Location Table per save, each decoded in full: most of
+    /// the suite's time, so it is in the slow category (see the test project), which CI runs.
+    /// </summary>
     [Theory]
     [MemberData(nameof(Saves))]
+    [Trait("Category", "Slow")]
     public void Corrupted_files_fail_only_with_decode_errors(string name)
     {
         var blob = File.ReadAllBytes(TestData.Save(name));
@@ -179,7 +186,7 @@ public class RegressionTests
     {
         // The save's own player in a synthetic save whose global data tables hold only types 0, 1 and
         // 109 (EssBuild): the explorer reads type 3 next, which is missing.
-        var real = SaveFileReader.ReadSave(TestData.Save(name));
+        var real = RealSaves.Save(name);
         var player = real.ChangeForm(RefIdResolver.PlayerRef, ChangeFlags.TypeCodes["ACHR"])!;
         var blob = EssBuild.Build(
             changeForms: [EssBuild.ChangeFormRecord(EssBuild.R(0x14), player.ChangeFlags, player.TypeCode, player.Data)],
@@ -195,7 +202,7 @@ public class RegressionTests
     {
         var path = TestData.Save(name);
         var summary = SaveSummaryReader.Read(path);
-        var save = SaveFileReader.ReadSave(path);
+        var save = RealSaves.Save(name);
         Assert.Equal(save.Header, summary.Header);
         Assert.Equal(Thumbnail.FromScreenshot([.. save.ScreenshotRgba], save.Header.ShotWidth, save.Header.ShotHeight).Rgba, summary.Thumbnail.Rgba);
         // Both test saves have 320x192 screenshots.
@@ -226,6 +233,22 @@ internal static class TestData
 
         throw new InvalidOperationException("repository root (EssExplorer.slnx) not found");
     }
+}
+
+/// <summary>
+/// The real saves, each read once and its explorer record (all sections) built once, however many
+/// tests use them. Tests must not change what these return.
+/// </summary>
+internal static class RealSaves
+{
+    private static readonly ConcurrentDictionary<string, Lazy<SaveFile>> Saves = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, Lazy<ExplorerRecord>> Records = new(StringComparer.Ordinal);
+
+    public static SaveFile Save(string name) =>
+        Saves.GetOrAdd(name, n => new Lazy<SaveFile>(() => SaveFileReader.ReadSave(TestData.Save(n)))).Value;
+
+    public static ExplorerRecord Explorer(string name) =>
+        Records.GetOrAdd(name, n => new Lazy<ExplorerRecord>(() => new ExplorerData().Read(Save(n)))).Value;
 }
 
 /// <summary>Compares two JSON trees: key order, value kinds, and numbers by their exact text.</summary>

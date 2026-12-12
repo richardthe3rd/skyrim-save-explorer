@@ -5,6 +5,11 @@
     <!-- Test names follow the behaviour they check, with underscores. -->
     <NoWarn>$(NoWarn);CA1707;CA1861</NoWarn>
   </PropertyGroup>
+  <!-- Tests with [Trait("Category", "Slow")] are left out of a plain `dotnet test`; CI runs them with
+       -p:SlowTests=true. A filter given on the dotnet test command line replaces this one. -->
+  <PropertyGroup Condition="'$(SlowTests)' != 'true' and '$(VSTestTestCaseFilter)' == ''">
+    <VSTestTestCaseFilter>Category!=Slow</VSTestTestCaseFilter>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />

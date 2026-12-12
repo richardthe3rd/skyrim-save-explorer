@@ -117,6 +117,25 @@ public class LibraryTests
         Assert.Equal(new byte[] { 1, 10, 100, 255, 50, 0, 0, 255 }, t.Rgba); // 1.0, 10.25, 100.25; 50.25
     }
 
+    [Fact]
+    public void Thumbnail_rows_and_columns_come_from_their_own_blocks()
+    {
+        // 4x4 pixels at most 2 wide: four 2x2 blocks, each of one grey level, in reading order.
+        var rgba = new byte[4 * 4 * 4];
+        for (var y = 0; y < 4; y++)
+        {
+            for (var x = 0; x < 4; x++)
+            {
+                var level = (byte)(10 * (1 + (2 * (y / 2)) + (x / 2)));
+                rgba.AsSpan(((y * 4) + x) * 4, 4).Fill(level);
+            }
+        }
+
+        var t = Thumbnail.FromScreenshot(rgba, 4, 4, maxWidth: 2);
+        Assert.Equal((2, 2), (t.Width, t.Height));
+        Assert.Equal(new byte[] { 10, 10, 10, 10, 20, 20, 20, 20, 30, 30, 30, 30, 40, 40, 40, 40 }, t.Rgba);
+    }
+
     [Theory]
     [InlineData(320u, 192u, 160, 160, 96)] // the size in the saves seen
     [InlineData(160u, 96u, 160, 160, 96)] // small enough already
