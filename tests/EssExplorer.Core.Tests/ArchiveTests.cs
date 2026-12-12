@@ -38,6 +38,42 @@ public class ArchiveTests
         Assert.Equal("abc"u8.ToArray(), Lz4Frame.Decompress(stored, 3));
     }
 
+    // Frame header: magic, FLG (version 01 in bits 7-6), BD, header checksum; then blocks and the end mark.
+    private static byte[] Frame(byte flg, params byte[][] blocks) =>
+        [.. U32(0x184D2204), flg, 0x40, .. new byte[(flg & 0x01) != 0 ? 4 : 0], 0x00, .. blocks.SelectMany(b => b), .. U32(0)];
+
+    private static byte[] Stored(string text) => [.. U32(0x80000000u | (uint)text.Length), .. Encoding.ASCII.GetBytes(text)];
+
+    public static TheoryData<string, byte[], int, string> BadFrames() => new()
+    {
+        { "wrong magic", [.. U32(0x184D2205), 0x40, 0x40, 0x00, .. U32(0)], 0, "not an LZ4 frame" },
+        { "version 2", Frame(0x80, Stored("abc")), 3, "LZ4 frame version 2 is not supported" },
+        { "dictionary ID", Frame(0x41, Stored("abc")), 3, "with a dictionary are not supported" },
+        { "negative size", Frame(0x40, Stored("abc")), -1, "cannot reach -1 bytes" },
+        { "size the input cannot reach", Frame(0x40, Stored("abc")), int.MaxValue, "cannot reach" },
+        { "stored block past the size", Frame(0x40, Stored("abc")), 2, "larger than the archive says" },
+        { "output short of the size", Frame(0x40, Stored("abc")), 4, "LZ4 output 3 bytes, the archive says 4" },
+        { "no end mark", Frame(0x40, Stored("abc"))[..^4], 3, "" },
+        { "block past the input", [.. U32(0x184D2204), 0x40, 0x40, 0x00, .. U32(0x80000010), .. "abc"u8], 16, "" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadFrames))]
+    public void A_bad_LZ4_frame_is_a_DecodeException_that_says_why(string what, byte[] frame, int expectedSize, string message)
+    {
+        Assert.NotNull(what);
+        var e = Assert.Throws<DecodeException>(() => Lz4Frame.Decompress(frame, expectedSize));
+        Assert.Contains(message, e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_LZ4_frame_with_content_size_and_block_checksums_skips_both()
+    {
+        // FLG 0x58: version 01, block checksums (0x10), content size (0x08). Checksums are not verified.
+        byte[] frame = [.. U32(0x184D2204), 0x58, 0x40, .. new byte[8], 0x00, .. Stored("abc"), .. U32(0xDEADBEEF), .. U32(0)];
+        Assert.Equal("abc"u8.ToArray(), Lz4Frame.Decompress(frame, 3));
+    }
+
     /// <summary>One file in an archive: folder, name, the bytes stored, and whether the size has bit 0x40000000.</summary>
     private sealed record Entry(string Folder, string Name, byte[] Stored, bool Flip = false);
 
@@ -212,9 +248,27 @@ public class ArchiveTests
         BinaryPrimitives.WriteUInt32LittleEndian(pastEnd.AsSpan(36 + 24 + 1 + 8 + 8 + 4), 0x00FFFFFF); // file offset
         var lying = good.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(lying.AsSpan(good.Length - HelloFrame.Length - 4), 1 << 30); // original size
+        var folderOffset = good.ToArray();
+        folderOffset[8] = 40;
+        var fileCount = good.ToArray();
+        fileCount[20] = 2; // the header says two files, the folder holds one
+        var namesCut = good.ToArray();
+        namesCut[good.Length - HelloFrame.Length - 4 - 1] = (byte)'x'; // the last file name's terminating zero
+        using var packed = new MemoryStream();
+        using (var z = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            z.Write(Hello);
+        }
+
         return new()
         {
             { "not an archive", [.. "BSB\0"u8, .. new byte[32]] },
+            { "folder records not at 36", folderOffset },
+            { "file count disagrees", fileCount },
+            { "no file names", Archive(105, 0x1 | 0x4, new Entry("strings", "a.strings", [.. U32((uint)Hello.Length), .. HelloFrame])) },
+            { "file names end early", namesCut },
+            { "damaged zlib", Archive(104, 0x1 | 0x2 | 0x4, new Entry("strings", "a.strings", [.. U32((uint)Hello.Length), 0x78, 0x9C, 0xFF, 0xFF, 0xFF, 0xFF])) },
+            { "zlib cut short", Archive(104, 0x1 | 0x2 | 0x4, new Entry("strings", "a.strings", [.. U32((uint)Hello.Length), .. packed.ToArray()[..^8]])) },
             { "version 103", version },
             { "directory cut short", good[..50] },
             { "damaged LZ4", badFrame },
@@ -230,5 +284,44 @@ public class ArchiveTests
     {
         Assert.NotNull(what);
         Assert.Throws<DecodeException>(() => ReadAll(Open(bytes).Open(@"strings\a.strings")));
+    }
+
+    /// <summary>A stream that cannot seek, as a browser file or a network download would be.</summary>
+    private sealed class ForwardOnly(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream inner = new(bytes);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+
+        public override void Flush() { }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void An_archive_reads_from_a_stream_that_cannot_seek()
+    {
+        var bytes = Archive(105, 0x1 | 0x2 | 0x4,
+            new Entry("strings", "a.strings", [.. U32((uint)Hello.Length), .. HelloFrame]),
+            new Entry("strings", "b.txt", "abc"u8.ToArray(), Flip: true));
+        var bsa = BsaArchive.Read(() => new ForwardOnly(bytes));
+
+        Assert.Equal("abc"u8.ToArray(), ReadAll(bsa.Open(@"strings\b.txt"))); // the file after another: skipped up to by reading
+        Assert.Equal(Hello, ReadAll(bsa.Open(@"strings\a.strings")));
+        Assert.Equal([@"strings\a.strings", @"strings\b.txt"], bsa.Paths.Order(StringComparer.Ordinal));
     }
 }
