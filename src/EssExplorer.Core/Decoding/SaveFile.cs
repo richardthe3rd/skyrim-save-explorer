@@ -24,6 +24,9 @@ public sealed record Header(
 {
     private static readonly DateTime FileTimeEpoch = new(1601, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
+    /// <summary>The time played (<see cref="GameDate"/>); null when it is not in the "hhh.mm.ss" form.</summary>
+    public TimeSpan? Played => PlayTime.Parse(GameDate);
+
     /// <summary>
     /// Size of the RGBA screenshot (4 * width * height), computed without overflow; a corrupt
     /// header that asks for more than a long can hold gives <see cref="long.MaxValue"/>, which no

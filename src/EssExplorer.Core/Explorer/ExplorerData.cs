@@ -169,9 +169,7 @@ public sealed class ExplorerData
                 var effects = Lst(e["effects"]).Cast<Record>().Select(x =>
                 {
                     var info = R(x["info"]);
-                    return string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"{Nm(Fid(x["effect_id"]))} mag {Py.G(D(info["magnitude"]))} dur {L(info["duration"])}s");
+                    return new MadeEffect(Nm(Fid(x["effect_id"])), D(info["magnitude"]), L(info["duration"]));
                 }).ToList();
                 list.Add(new PlayerMadeItem(Py.Hex(Fid(e["ref_id"])), effects));
             }

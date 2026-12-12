@@ -67,7 +67,7 @@ public sealed class ChangesViewModel
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(previous);
         var ph = previous.Header;
-        var note = $"{previousTitle} was made at {ph.Location}, {Formats.PlayTime(ph.Playtime)} into the game.";
+        var note = $"{previousTitle} was made at {ph.Location}, {Formats.PlayTime(ph.Played, ph.Playtime)} into the game.";
         return new($"Changes since {previousTitle}", note,
         [
             new("Character", [.. Character(current, previous)]),
@@ -102,7 +102,7 @@ public sealed class ChangesViewModel
             yield return new("Level", $"{p.Level} → {h.Level}", h.Level > p.Level);
         }
 
-        yield return new("Time played", $"{Formats.PlayTime(p.Playtime)} → {Formats.PlayTime(h.Playtime)}", null);
+        yield return new("Time played", $"{Formats.PlayTime(p.Played, p.Playtime)} → {Formats.PlayTime(h.Played, h.Playtime)}", null);
         if (current.Player is { } now && previous.Player is { } before)
         {
             foreach (var (skill, v) in now.SkillsBase)

@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using EssExplorer.App.ViewModels;
+using EssExplorer.Core.Decoding;
+using EssExplorer.Core.Explorer;
 
 namespace EssExplorer.App.Tests;
 
@@ -123,12 +125,18 @@ public class ExplorerTabsTests
     }
 
     [Theory]
-    [InlineData("Resist Fire mag 13 dur 60s", "Resist Fire 13 for 60 s")]
-    [InlineData("Fortify Restoration mag 1 dur 0s", "Fortify Restoration 1")]
-    [InlineData("Damage Magicka mag 2.5 dur 0s", "Damage Magicka 2.5")]
-    [InlineData("something else", "something else")]
-    public void Player_made_effects_read_as_magnitude_and_duration(string value, string shown) =>
-        Assert.Equal(shown, Formats.MadeEffect(value));
+    [InlineData("Resist Fire", 13, 60, "Resist Fire 13 for 60 s")]
+    [InlineData("Fortify Restoration", 1, 0, "Fortify Restoration 1")]
+    [InlineData("Damage Magicka", 2.5, 0, "Damage Magicka 2.5")]
+    public void Player_made_effects_show_magnitude_and_duration(string name, double magnitude, long duration, string shown) =>
+        Assert.Equal(shown, Formats.Effect(new MadeEffect(name, magnitude, duration)));
+
+    [Theory]
+    [InlineData("018.14.42", "18 h 14 min")]
+    [InlineData("120.05.00", "120 h 05 min")]
+    [InlineData("garbled", "garbled")]
+    public void Play_time_shows_hours_and_minutes(string header, string shown) =>
+        Assert.Equal(shown, Formats.PlayTime(PlayTime.Parse(header), header));
 
     [Theory]
     [InlineData("ModPerk (editor ID)", true)]

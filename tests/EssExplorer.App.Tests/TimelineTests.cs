@@ -146,13 +146,6 @@ public class TimelineTests
         Assert.Contains("at least two saves", timeline.Status, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("018.14.42", 18 + (14 / 60.0) + (42 / 3600.0))]
-    [InlineData("000.30.00", 0.5)]
-    [InlineData("garbled", 0)]
-    public void Play_time_reads_as_hours(string header, double hours) =>
-        Assert.Equal(hours, TimelinePoint.PlayedHours(header), 6);
-
     [AvaloniaFact]
     public async Task The_tab_reads_the_characters_saves_when_shown()
     {

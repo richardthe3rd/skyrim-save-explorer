@@ -1,3 +1,4 @@
+using System.Globalization;
 using EssExplorer.Core.Decoding;
 
 namespace EssExplorer.Core.Explorer;
@@ -166,6 +167,9 @@ public sealed record ExplorerHeader(
     long ScreenshotWidth,
     long ScreenshotHeight)
 {
+    /// <summary>The time played (<see cref="Playtime"/>); null when it is not in the "hhh.mm.ss" form.</summary>
+    public TimeSpan? Played => PlayTime.Parse(Playtime);
+
     internal Record ToRecord() => new()
     {
         ["version"] = Version,
@@ -238,9 +242,16 @@ public sealed record InventoryItem(string Item, string Id, long Count, bool Worn
 }
 
 /// <summary>A player-made enchantment, potion or poison: each effect as "name mag M dur Ns".</summary>
-public sealed record PlayerMadeItem(string Id, IReadOnlyList<string> Effects)
+public sealed record PlayerMadeItem(string Id, IReadOnlyList<MadeEffect> Effects)
 {
-    internal Record ToRecord() => new() { ["id"] = Id, ["effects"] = ExplorerRecord.Strings(Effects) };
+    internal Record ToRecord() => new() { ["id"] = Id, ["effects"] = ExplorerRecord.Strings(Effects.Select(e => e.ExplorerValue)) };
+}
+
+/// <summary>One effect of a player-made potion, poison or enchantment: its name, magnitude and duration in seconds.</summary>
+public sealed record MadeEffect(string Name, double Magnitude, long Duration)
+{
+    /// <summary>The explorer record's form, as the Python reference writes it: "Resist Fire mag 13 dur 60s".</summary>
+    public string ExplorerValue => string.Create(CultureInfo.InvariantCulture, $"{Name} mag {Py.G(Magnitude)} dur {Duration}s");
 }
 
 public sealed record Position(string Worldspace, string WorldspaceName, string Cell, bool Outdoors, long CellX, long CellY, long X, long Y, long Z)
