@@ -42,6 +42,18 @@ Analysers run in the build with warnings as errors; CI also runs `dotnet format 
 A plain `dotnet test` leaves out the slow tests (`[Trait("Category", "Slow")]`: the corrupted-file fuzz test,
 most of the Core suite's time). CI runs them; to run them locally, add `-p:SlowTests=true`.
 
+Mutation testing of Core with [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/), from
+`tests/EssExplorer.Core.Tests` (config: `stryker-config.json` there):
+
+```
+dotnet tool install -g dotnet-stryker
+dotnet stryker --mutate "**/Decoding/*.cs"
+```
+
+The config picks Stryker's Microsoft Testing Platform runner: with xUnit v3 the default VSTest runner runs no
+tests, so every mutant "survives". That runner ignores a `Category` filter without saying so, so the config
+leaves out the slow fuzz test by name.
+
 Code coverage, as an indication of what the tests reach (not a target; nothing fails on it). CI puts the
 summary on each run's page and the HTML report in the `coverage-report` artifact; the badge is main's line coverage.
 
