@@ -622,4 +622,144 @@ public class GameDataTests
         Assert.Throws<DecodeException>(() => StringTable.Read(table, lengthPrefixed: true)); // length runs past the data
         Assert.Throws<DecodeException>(() => StringTable.Read([.. U32(1000), .. U32(0)], lengthPrefixed: false));
     }
+
+    // A record written by hand, for record headers the Plugin writer will not produce.
+    private static byte[] RawRecord(string type, uint flags, byte[] data) =>
+        [.. Encoding.ASCII.GetBytes(type), .. U32((uint)data.Length), .. U32(flags), .. U32(1), .. new byte[8], .. data];
+
+    private static byte[] Zlib(byte[] data)
+    {
+        using var packed = new MemoryStream();
+        using (var z = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            z.Write(data);
+        }
+
+        return packed.ToArray();
+    }
+
+    public static TheoryData<string, byte[], string> MalformedWithReason()
+    {
+        var tes4 = new Plugin().Record("TES4", 0, Header()).Bytes();
+        var record = new Plugin().Record("WEAP", 1, Named("A", Z("B"))).Bytes();
+        byte[] Top(string label, uint size, byte[] body) => [.. tes4, .. "GRUP"u8, .. U32(size), .. Encoding.ASCII.GetBytes(label), .. U32(0), .. new byte[8], .. body];
+        byte[] Compressed(byte[] data) => Top("WEAP", (uint)(24 + 24 + data.Length), RawRecord("WEAP", 0x00040000, data));
+        return new()
+        {
+            { "record past its group", Top("WEAP", (uint)(24 + record.Length - 1), record), "WEAP record runs past the end of its group" },
+            { "compressed, no size", Compressed([1, 2]), "compressed WEAP record has no size" },
+            { "compressed, huge size", Compressed([.. U32(uint.MaxValue), .. Zlib([1])]), "compressed WEAP record claims" },
+            { "compressed, longer than stated", Compressed([.. U32(1), .. Zlib(Named("A", Z("B")))]), "longer than its stated 1 bytes" },
+            { "skipped group past the end", Top("CELL", 24 + 1000, []), "group runs past the end of the plugin" },
+            {
+                "placed reference outside a world's children",
+                new Plugin().Record("TES4", 0, Header()).Group("WRLD", g => g.Record("REFR", 1, Marker(Z("A"), 1, 1))).Bytes(),
+                "outside any world's children"
+            },
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(MalformedWithReason))]
+    public void A_damaged_plugin_is_a_DecodeException_that_says_why(string what, byte[] bytes, string message)
+    {
+        Assert.NotNull(what);
+        var e = Assert.Throws<DecodeException>(() => Read(bytes));
+        Assert.Contains(message, e.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A stream that cannot seek, as a browser file or a network download would be.</summary>
+    private sealed class ForwardOnly(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream inner = new(bytes);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+
+        public override void Flush() { }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void A_plugin_reads_from_a_stream_that_cannot_seek_skipping_groups_by_reading()
+    {
+        // A CELL group larger than the skip buffer (64 KB), then a record to read after it.
+        var bytes = new Plugin().Record("TES4", 0, Header())
+            .Group("CELL", g => g.Record("CELL", 2, new byte[70_000]))
+            .Group("WEAP", g => g.Record("WEAP", 1, Named("IronSword", Z("Iron Sword"))))
+            .Bytes();
+
+        using var whole = new ForwardOnly(bytes);
+        var (_, records) = PluginFile.ReadNames(whole);
+        Assert.Equal("IronSword", Assert.Single(records).EditorId);
+
+        var full = new Plugin().Record("TES4", 0, Header()).Group("CELL", g => g.Record("CELL", 2, new byte[100])).Bytes();
+        using var cut = new ForwardOnly(full.AsSpan(0, full.Length - 50).ToArray());
+        var e = Assert.Throws<DecodeException>(() => PluginFile.ReadNames(cut));
+        Assert.Contains("group runs past the end of the plugin", e.Message, StringComparison.Ordinal);
+    }
+
+    // DATA layouts from UESP's Skyrim mod file format pages: SCRL, INGR and KEYM hold value (uint32) then weight (float).
+    [Theory]
+    [InlineData("SCRL", ItemGroup.Scrolls)]
+    [InlineData("INGR", ItemGroup.Ingredients)]
+    [InlineData("KEYM", ItemGroup.Keys)]
+    [InlineData("SLGM", ItemGroup.Misc)]
+    public void Scrolls_ingredients_keys_and_soul_gems_give_value_and_weight(string type, ItemGroup group)
+    {
+        byte[] data = [.. U32(30), .. Floats(0.5f)];
+        Assert.Equal(new ItemInfo(group, 30, 0.5f), PluginFile.ItemData(type, data, []));
+        Assert.Null(PluginFile.ItemData(type, data.AsSpan(0, 7), [])); // too short: no item
+    }
+
+    [Fact]
+    public void Records_that_are_not_items_give_no_item_data()
+    {
+        Assert.Null(PluginFile.ItemData("ALCH", [1, 2, 3], [])); // no weight
+        Assert.Null(PluginFile.ItemData("NPC_", [.. U32(30), .. Floats(0.5f)], []));
+    }
+
+    [Fact]
+    public void A_later_plugins_item_data_replaces_the_earlier_and_records_of_unloaded_masters_are_left_out()
+    {
+        byte[] Armour(uint value) => [.. Named("ArmorIronCuirass", Z("Iron Armor")), .. Field("DATA", [.. U32(value), .. Floats(30)])];
+        var skyrim = new Plugin().Record("TES4", 0, Header(), flags: 0x1)
+            .Group("ARMO", g => g.Record("ARMO", 0x00012E4D, Armour(125))).Bytes();
+        // Master 0 is Skyrim.esm; master 1 (Dawnguard.esm) is not in the load order.
+        var patch = new Plugin().Record("TES4", 0, Header("Skyrim.esm", "Dawnguard.esm"))
+            .Group("ARMO", g => g.Record("ARMO", 0x00012E4D, Armour(200)).Record("ARMO", 0x01000801, Armour(5))).Bytes();
+        var files = new Files(new() { ["Skyrim.esm"] = skyrim, ["Patch.esp"] = patch });
+
+        var names = PluginFormNames.Load(["Skyrim.esm", "Patch.esp"], [], files);
+
+        Assert.Equal(new ItemInfo(ItemGroup.Apparel, 200, 30), names.Item(0x00012E4D));
+        Assert.Equal(1, names.ItemCount);
+        Assert.Equal(1, names.Count);
+        Assert.Null(names.Item(0x01000801));
+        Assert.Null(names.Name(0x01000801));
+    }
+
+    [Theory]
+    [InlineData("Survival_PlayerTalkingQuest (editor ID)", true)]
+    [InlineData("ModPerk (editor ID) r2", true)]
+    [InlineData("Potion of Fire (editor ID)", false)] // a space before the suffix: a label, not an editor ID (heuristic)
+    [InlineData("Survival_PlayerTalkingQuest", false)]
+    [InlineData("ModPerk (editor ID) r", false)]
+    [InlineData(null, false)]
+    public void An_editor_ID_shown_for_a_missing_name_is_recognised(string? name, bool expected) =>
+        Assert.Equal(expected, PluginFormNames.IsEditorIdName(name));
 }

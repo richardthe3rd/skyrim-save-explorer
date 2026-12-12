@@ -616,6 +616,78 @@ public class UnitTests
         Assert.Equal(7L, output["unknown_integer"]);
     }
 
+    // The actor value tables in the INFERRED layout: vsval n; {uint32 actor value; float value}[n];
+    // vsval m; {int32 actor value; float[3]}[m]; uint32 k; RefID spells[k].
+    private static byte[] Tables((int Av, float Value)[] @base, byte[] modifiers, byte[] spells) => Cat(
+        VsVal(@base.Length), Cat([.. @base.Select(b => Cat(U32((uint)b.Av), F32(b.Value)))]), modifiers, spells);
+
+    private static readonly byte[] OneModifier = Cat(VsVal(1), I32(32), F32s(-75f, 0f, 0f));
+
+    private static readonly byte[] OneSpell = Cat(U32(1), R(0x12FCD));
+
+    public static TheoryData<string, byte[]> TablesThatDoNotFit => new()
+    {
+        { "fits", Tables(Base, OneModifier, OneSpell) },
+        { "more than 200 modifiers", Tables(Base, Cat(VsVal(201), Zeros(16 * 201)), OneSpell) },
+        { "modifier count past the end", Tables(Base, VsVal(5), Zeros(20)) },
+        { "modifier index outside a signed byte", Tables(Base, Cat(VsVal(1), I32(200), F32s(0f, 0f, 0f)), OneSpell) },
+        { "no spell count", Tables(Base, OneModifier, U32(1)[..3]) },
+        { "spell count past the end", Tables(Base, OneModifier, Cat(U32(3), R(0x12FCD))) },
+        { "spell that does not resolve", Tables(Base, OneModifier, Cat(U32(1), RefId(0, 5))) },
+        { "base count past the end", Tables(Base, [], [])[..100] },
+        { "base value NaN", Tables([.. Base[..^1], (Base[^1].Item1, float.NaN)], OneModifier, OneSpell) },
+        { "base index over 255", Tables([.. Base[..^1], (256, 1f)], OneModifier, OneSpell) },
+    };
+
+    [Theory]
+    [MemberData(nameof(TablesThatDoNotFit))]
+    public void Actor_value_tables_that_do_not_fit_are_not_found_rather_than_thrown(string what, byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        var found = Actor.TryActorValueTables(bytes, bytes.Length, 0, Ctx());
+        if (what == "fits")
+        {
+            Assert.Equal(bytes.Length, found?.End);
+        }
+        else
+        {
+            Assert.Null(found);
+        }
+    }
+
+    // The perk lists in the INFERRED layout: vsval n; {RefID perk; uint8 rank 1-5}[n]; vsval m; RefID[m].
+    private static byte[] PerkLists((int Perk, int Rank)[] perks, params byte[][] second) => Cat(
+        VsVal(perks.Length), Cat([.. perks.Select(p => Cat(R(p.Perk), U8(p.Rank)))]), Cat(second));
+
+    public static TheoryData<string, byte[]> PerksThatDoNotFit => new()
+    {
+        { "fits", PerkLists(Perks, VsVal(1), R(0x000581E7)) },
+        { "second list empty", PerkLists(Perks, VsVal(0)) },
+        { "second list longer than the first", PerkLists(Perks, VsVal(4), Repeat(R(0x000581E7), 4)) },
+        { "second list past the end", PerkLists(Perks, VsVal(2), R(0x000581E7)) },
+        { "rank 0", PerkLists([.. Perks[..2], (0x000F2CA7, 0)], VsVal(1), R(0x000581E7)) },
+        { "rank 6", PerkLists([.. Perks[..2], (0x000F2CA7, 6)], VsVal(1), R(0x000581E7)) },
+        { "null perk", PerkLists([.. Perks[..2], (0, 1)], VsVal(1), R(0x000581E7)) },
+        { "perk that does not resolve", Cat(VsVal(3), Cat([.. Perks[..2].Select(p => Cat(R(p.Item1), U8(p.Item2)))]), RefId(0, 5), U8(1), VsVal(1), R(0x000581E7)) },
+        { "fewer than 3 perks", PerkLists(Perks[..2], VsVal(1), R(0x000581E7)) },
+    };
+
+    [Theory]
+    [MemberData(nameof(PerksThatDoNotFit))]
+    public void Perk_lists_that_do_not_fit_are_not_found_rather_than_thrown(string what, byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        var found = Actor.TryPerks(bytes, bytes.Length, 0, Ctx());
+        if (what == "fits")
+        {
+            Assert.Equal(bytes.Length, found?.End);
+        }
+        else
+        {
+            Assert.Null(found);
+        }
+    }
+
     [Fact]
     public void Process_head_kind_other_than_1_is_refused()
     {
