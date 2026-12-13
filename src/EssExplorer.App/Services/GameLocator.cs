@@ -16,15 +16,20 @@ public interface IGameLocator
 /// <summary>
 /// Saves: Documents (as the OS reports it, so OneDrive redirection is followed) \My Games\Skyrim
 /// Special Edition\Saves; on Linux, the same folder inside the game's Proton prefix when there is one
-/// (see <see cref="GameFolders.ProtonSavesFolder"/>). Game data: see <see cref="GameFolders.FindDataFolder"/>; this class only
-/// gathers what the machine knows. Windows: the install folders the registry records (Bethesda's key,
-/// Steam's uninstall entry, GOG), the Steam client folder, and every fixed drive. Linux: the Steam
-/// folders of the native, Flatpak and Snap clients (the game runs under Proton there).
+/// (see <see cref="GameFolders.DefaultSavesFolder"/>). Game data: see <see cref="GameFolders.FindDataFolder"/>; this class only
+/// gathers what the machine knows. Windows: the registry values <see cref="GameFolders.WindowsGameFolderValues"/> and
+/// <see cref="GameFolders.WindowsSteamRootValues"/> list, and every fixed drive. Linux: the Steam folders
+/// <see cref="GameFolders.LinuxSteamRoots"/> lists (the game runs under Proton there). It also reads the OS's
+/// home and Documents folders and is the disk behind <see cref="IFolderProbe"/>.
 /// </summary>
 public sealed class GameLocator : IGameLocator
 {
+    // On Windows the Steam folders are not needed here, so the registry and drives are not read.
     public string DefaultSavesFolder => GameFolders.DefaultSavesFolder(
-        OperatingSystem.IsWindows(), Search().SteamRoots, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), new DiskProbe());
+        OperatingSystem.IsWindows(),
+        OperatingSystem.IsWindows() ? [] : Search().SteamRoots,
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        new DiskProbe());
 
     public DataFolderSearch FindDataFolder() => GameFolders.Search(Search(), new DiskProbe());
 
