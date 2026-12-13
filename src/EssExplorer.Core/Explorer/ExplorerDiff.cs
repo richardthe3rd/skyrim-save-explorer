@@ -6,6 +6,9 @@ public sealed record Change<T>(string Name, T Before, T After);
 /// <summary>A count that differs between two saves, by <see cref="Delta"/> (after minus before).</summary>
 public sealed record CountChange(string Name, long Delta);
 
+/// <summary>An item whose total count differs between two saves (form ID <see cref="Id"/>, 8 hex digits).</summary>
+public sealed record ItemChange(string Id, string Name, long Delta);
+
 /// <summary>
 /// A quest that changed: <see cref="StateBefore"/> null when the earlier save did not hold it. The states and
 /// stages are the explorer record's, which reads states from flag bits (inferred).
@@ -64,7 +67,7 @@ public sealed record ExplorerDiff
     /// The player's own items whose total count changed, by form ID (stacks of one item added up); named by the
     /// current save, or the earlier one for an item no longer held. In no particular order.
     /// </summary>
-    public required IReadOnlyList<CountChange> Inventory { get; init; }
+    public required IReadOnlyList<ItemChange> Inventory { get; init; }
 
     public static ExplorerDiff Compare(ExplorerRecord current, ExplorerRecord previous)
     {
@@ -90,11 +93,17 @@ public sealed record ExplorerDiff
                 .Select(k => new CountChange(k, current.Stats.GetValueOrDefault(k) - previous.Stats.GetValueOrDefault(k)))
                 .Where(c => c.Delta != 0)],
             LocationsCleared = Added(current.LocationsCleared, previous.LocationsCleared),
-            BooksRead = [.. current.BooksRead.Where(b => !previous.BooksRead.Select(o => o.Id).Contains(b.Id, StringComparer.Ordinal))],
+            BooksRead = BooksAdded(current, previous),
             Quests = QuestChanges(current, previous),
             IngredientsLearned = IngredientChanges(current, previous),
             Inventory = InventoryChanges(current, previous),
         };
+    }
+
+    private static List<BookRead> BooksAdded(ExplorerRecord current, ExplorerRecord previous)
+    {
+        var before = previous.BooksRead.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. current.BooksRead.Where(b => !before.Contains(b.Id))];
     }
 
     private static List<string> Added(IReadOnlyList<string> current, IReadOnlyList<string> previous)
@@ -106,7 +115,13 @@ public sealed record ExplorerDiff
     // A quest the earlier save did not hold counts as started only once it has a stage.
     private static List<QuestChange> QuestChanges(ExplorerRecord current, ExplorerRecord previous)
     {
-        var before = previous.Quests.ToDictionary(q => q.Id, StringComparer.Ordinal);
+        // A damaged save may list one form twice: the first entry counts, rather than the comparison failing.
+        var before = new Dictionary<string, QuestState>(StringComparer.Ordinal);
+        foreach (var q in previous.Quests)
+        {
+            before.TryAdd(q.Id, q);
+        }
+
         var changes = new List<QuestChange>();
         foreach (var q in current.Quests)
         {
@@ -128,7 +143,12 @@ public sealed record ExplorerDiff
 
     private static List<IngredientLearned> IngredientChanges(ExplorerRecord current, ExplorerRecord previous)
     {
-        var before = previous.IngredientsKnown.ToDictionary(i => i.Id, i => i.Mask, StringComparer.Ordinal);
+        var before = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var i in previous.IngredientsKnown)
+        {
+            before.TryAdd(i.Id, i.Mask);
+        }
+
         var learned = new List<IngredientLearned>();
         foreach (var i in current.IngredientsKnown)
         {
@@ -143,7 +163,7 @@ public sealed record ExplorerDiff
         return learned;
     }
 
-    private static List<CountChange> InventoryChanges(ExplorerRecord current, ExplorerRecord previous)
+    private static List<ItemChange> InventoryChanges(ExplorerRecord current, ExplorerRecord previous)
     {
         static Dictionary<string, (string Item, long Count)> Totals(ExplorerRecord r)
         {
@@ -159,7 +179,8 @@ public sealed record ExplorerDiff
         var now = Totals(current);
         var before = Totals(previous);
         return [.. now.Keys.Union(before.Keys, StringComparer.Ordinal)
-            .Select(id => new CountChange(
+            .Select(id => new ItemChange(
+                id,
                 now.TryGetValue(id, out var a) ? a.Item : before[id].Item,
                 now.GetValueOrDefault(id).Count - before.GetValueOrDefault(id).Count))
             .Where(c => c.Delta != 0)];

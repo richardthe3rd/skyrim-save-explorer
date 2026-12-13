@@ -43,12 +43,12 @@ public class ExplorerDiffTests
             Player = player with
             {
                 SkillsBase = new Dictionary<string, long>(player.SkillsBase) { ["Alchemy"] = alchemy + 2, ["Not Before"] = 5 },
-                Perks = [.. player.Perks, "Alchemist 1"],
-                Spells = [.. player.Spells, "Flames II"],
+                Perks = [.. player.Perks, "Perk A"],
+                Spells = [.. player.Spells, "Spell A"],
             },
             Stats = new Dictionary<string, long>(Saved.Stats) { [stat] = Saved.Stats[stat] + 3, ["New Stat"] = 1 },
-            LocationsCleared = [.. Saved.LocationsCleared, "Bleakwind Basin"],
-            BooksRead = [.. Saved.BooksRead, new BookRead("000ABCDE", "A New Book", SkillBook: true)],
+            LocationsCleared = [.. Saved.LocationsCleared, "Place A"],
+            BooksRead = [.. Saved.BooksRead, new BookRead("00000B01", "Book A", SkillBook: true)],
         };
         var before = Saved with { Stats = new Dictionary<string, long>(Saved.Stats) { ["Gone Stat"] = 4 } };
 
@@ -56,11 +56,11 @@ public class ExplorerDiffTests
 
         Assert.Equal(new Change<long>("Level", Saved.Header.Level, Saved.Header.Level + 1), diff.Level);
         Assert.Equal([new Change<long>("Alchemy", alchemy, alchemy + 2)], diff.Skills); // a skill only one save holds is left out
-        Assert.Equal(["Alchemist 1"], diff.NewPerks);
-        Assert.Equal(["Flames II"], diff.NewSpells);
+        Assert.Equal(["Perk A"], diff.NewPerks);
+        Assert.Equal(["Spell A"], diff.NewSpells);
         Assert.Equal([new CountChange(stat, 3), new CountChange("New Stat", 1), new CountChange("Gone Stat", -4)], diff.Stats);
-        Assert.Equal(["Bleakwind Basin"], diff.LocationsCleared);
-        Assert.Equal("A New Book", Assert.Single(diff.BooksRead).Name);
+        Assert.Equal(["Place A"], diff.LocationsCleared);
+        Assert.Equal("Book A", Assert.Single(diff.BooksRead).Name);
     }
 
     [Theory]
@@ -112,16 +112,25 @@ public class ExplorerDiffTests
     }
 
     [Fact]
+    public void A_form_listed_twice_in_the_earlier_save_is_compared_by_its_first_entry()
+    {
+        var before = Saved with { Quests = [Quest("A", "running", 10), Quest("A", "completed", 99)] };
+        var now = Saved with { Quests = [Quest("A", "running", 20)] };
+
+        Assert.Equal([new QuestChange("A", "Quest A", "running", "running", 10, 20)], ExplorerDiff.Compare(now, before).Quests);
+    }
+
+    [Fact]
     public void Ingredient_effects_known_only_in_the_later_save_are_learned()
     {
         var effects = new IngredientEffectState[] { new("Effect 1", true), new("Effect 2", true), new("Effect 3", false), new("Effect 4", true) };
-        var before = Saved with { IngredientsKnown = [new KnownIngredient("0001", "Wheat", 0b0001, effects)] };
+        var before = Saved with { IngredientsKnown = [new KnownIngredient("0001", "Ingredient A", 0b0001, effects)] };
         var now = Saved with
         {
             IngredientsKnown =
             [
-                new KnownIngredient("0001", "Wheat", 0b1011, effects),
-                new KnownIngredient("0002", "Salt", 0b0001, [new("Restore Magicka", true)]), // not in the earlier save
+                new KnownIngredient("0001", "Ingredient A", 0b1011, effects),
+                new KnownIngredient("0002", "Ingredient B", 0b0001, [new("Effect X", true)]), // not in the earlier save
             ],
         };
 
@@ -129,7 +138,7 @@ public class ExplorerDiffTests
 
         Assert.Equal(2, diff.IngredientsLearned.Count);
         Assert.Equal(["Effect 2", "Effect 4"], diff.IngredientsLearned[0].Effects);
-        Assert.Equal(["Restore Magicka"], diff.IngredientsLearned[1].Effects);
+        Assert.Equal(["Effect X"], diff.IngredientsLearned[1].Effects);
     }
 
     [Fact]
@@ -139,27 +148,35 @@ public class ExplorerDiffTests
         {
             Inventory =
             [
-                new InventoryItem("Gold", "0000000F", 100),
-                new InventoryItem("Iron Dagger", "0001397E", 1),
-                new InventoryItem("Iron Dagger", "0001397E", 1, Worn: true), // a second stack of the same item
-                new InventoryItem("Torch", "0001D4EC", 2),
-                new InventoryItem("Removed", "00000BAD", 0), // a count of 0 holds nothing
+                new InventoryItem("Item A", "00000A01", 100),
+                new InventoryItem("Item B", "00000A02", 1),
+                new InventoryItem("Item B", "00000A02", 1, Worn: true), // a second stack of the same item
+                new InventoryItem("Item C", "00000A03", 2),
+                new InventoryItem("Item D", "00000A04", 0), // a count of 0 holds nothing
+                new InventoryItem("Same Name", "00000A05", 1),
             ],
         };
         var now = Saved with
         {
             Inventory =
             [
-                new InventoryItem("Gold", "0000000F", 60),
-                new InventoryItem("Iron Dagger", "0001397E", 2),
-                new InventoryItem("Apple", "00064B2F", 3),
+                new InventoryItem("Item A", "00000A01", 60),
+                new InventoryItem("Item B", "00000A02", 2),
+                new InventoryItem("Item E", "00000A06", 3),
+                new InventoryItem("Same Name", "01000A05", 1), // another form with the same name
             ],
         };
 
         var diff = ExplorerDiff.Compare(now, before);
 
         Assert.Equal(
-            [new CountChange("Apple", 3), new CountChange("Gold", -40), new CountChange("Torch", -2)],
-            diff.Inventory.OrderBy(c => c.Name, StringComparer.Ordinal));
+            [
+                new ItemChange("00000A01", "Item A", -40),
+                new ItemChange("00000A03", "Item C", -2),
+                new ItemChange("00000A05", "Same Name", -1),
+                new ItemChange("00000A06", "Item E", 3),
+                new ItemChange("01000A05", "Same Name", 1),
+            ],
+            diff.Inventory.OrderBy(c => c.Id, StringComparer.Ordinal));
     }
 }
