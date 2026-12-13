@@ -105,8 +105,9 @@ The Data folder is found as follows:
   entry for app 489830, GOG product 1711230643), each Steam library from `libraryfolders.vdf` (install
   folder from the app manifest), then the usual folder names under every fixed drive (Steam libraries,
   GOG, Game Pass's `XboxGames`; heuristic).
-- `GameLocator` (App) only gathers the registry values, Steam folders and drives; on Linux it tries the
-  native, Flatpak and Snap Steam folders. Core sees the disk through `IFolderProbe`.
+- `GameLocator` (App) reads the registry values, the fixed drives and the OS's home and Documents
+  folders, and is the disk behind `IFolderProbe`. Which registry values, which Steam folders to try on
+  Linux (native, Flatpak and Snap clients) and which saves folder to open first are in `GameFolders` (Core).
 
 ## Diagnostics
 

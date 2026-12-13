@@ -45,6 +45,53 @@ public static partial class GameFolders
         Path.Combine(documents, "My Games", "Skyrim Special Edition", "Saves");
 
     /// <summary>
+    /// Registry values (full key, value name) where installers record the game's folder on Windows: the
+    /// Bethesda launcher's "Installed Path", Steam's uninstall entry for app 489830, and GOG's product key,
+    /// each under both the 32-bit (WOW6432Node) and 64-bit views.
+    /// </summary>
+    public static IReadOnlyList<(string Key, string Name)> WindowsGameFolderValues { get; } =
+    [
+        (@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Bethesda Softworks\Skyrim Special Edition", "Installed Path"),
+        (@"HKEY_LOCAL_MACHINE\SOFTWARE\Bethesda Softworks\Skyrim Special Edition", "Installed Path"),
+        (@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App " + SkyrimSeAppId, "InstallLocation"),
+        (@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App " + SkyrimSeAppId, "InstallLocation"),
+        (@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\GOG.com\Games\" + SkyrimGogId, "path"),
+        (@"HKEY_LOCAL_MACHINE\SOFTWARE\GOG.com\Games\" + SkyrimGogId, "path"),
+    ];
+
+    /// <summary>
+    /// Registry values holding the Steam client's folder on Windows: HKCU's "SteamPath" first (the current
+    /// folder, written with forward slashes), then the installer's "InstallPath" in HKLM.
+    /// </summary>
+    public static IReadOnlyList<(string Key, string Name)> WindowsSteamRootValues { get; } =
+    [
+        (@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath"),
+        (@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
+        (@"HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam", "InstallPath"),
+    ];
+
+    /// <summary>
+    /// The Steam client folders to try off Windows, under the home folder <paramref name="home"/>: the native
+    /// client (~/.steam/steam, ~/.local/share/Steam), then the Flatpak and Snap packages. Heuristic: the
+    /// clients' usual places; one that does not exist simply holds nothing.
+    /// </summary>
+    public static IReadOnlyList<string> LinuxSteamRoots(string home) =>
+    [
+        Path.Combine(home, ".steam", "steam"),
+        Path.Combine(home, ".local", "share", "Steam"),
+        Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
+        Path.Combine(home, "snap", "steam", "common", ".local", "share", "Steam"),
+    ];
+
+    /// <summary>
+    /// The saves folder to open first. Off Windows the game runs under Proton, which keeps its Documents
+    /// folder inside the game's Wine prefix (<see cref="ProtonSavesFolder"/>); <paramref name="documents"/>
+    /// is used on Windows, and as the fallback when no prefix holds saves.
+    /// </summary>
+    public static string DefaultSavesFolder(bool windows, IEnumerable<string> steamRoots, string documents, IFolderProbe probe) =>
+        (windows ? null : ProtonSavesFolder(steamRoots, probe)) ?? SavesFolder(documents);
+
+    /// <summary>
     /// The saves folder inside Steam Play's (Proton's) Wine prefix for the game, when one exists:
     /// <c>steamapps/compatdata/489830/pfx/drive_c/users/steamuser/Documents/My Games/Skyrim Special
     /// Edition/Saves</c>, looked for in each Steam library (from libraryfolders.vdf) and then each
