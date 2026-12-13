@@ -100,7 +100,7 @@ public class ChangesTests
         using var dir = new TempDir();
         var path = dir.File("a.ess");
         File.WriteAllBytes(path, [1]);
-        var cache = new Services.RecordCache<object>(2);
+        var cache = new Services.RecordCache<object>(2, new Services.FolderSaves(dir.Path).Stamp);
         var builds = 0;
         using var started = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
@@ -128,7 +128,7 @@ public class ChangesTests
         using var dir = new TempDir();
         var path = dir.File("a.ess");
         File.WriteAllBytes(path, [1]);
-        var cache = new Services.RecordCache<object>(2);
+        var cache = new Services.RecordCache<object>(2, new Services.FolderSaves(dir.Path).Stamp);
 
         Assert.Throws<InvalidOperationException>(() => cache.GetOrAdd(path, _ => throw new InvalidOperationException("bad")));
         Assert.NotNull(cache.GetOrAdd(path, _ => new object()));
@@ -140,7 +140,7 @@ public class ChangesTests
         using var dir = new TempDir();
         var path = dir.File("a.ess");
         File.WriteAllBytes(path, [1, 2, 3]);
-        var cache = new Services.RecordCache<object>(2);
+        var cache = new Services.RecordCache<object>(2, new Services.FolderSaves(dir.Path).Stamp);
         var builds = 0;
         object Build(string p)
         {

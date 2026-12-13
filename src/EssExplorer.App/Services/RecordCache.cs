@@ -1,17 +1,20 @@
 using System.Diagnostics.CodeAnalysis;
+using EssExplorer.Core.Library;
 
 namespace EssExplorer.App.Services;
 
 /// <summary>
-/// The last few explorer records built, so comparing a save with the one before it, or stepping
-/// back through saves, does not decode a file twice. An entry is used only while the file's size and
-/// write time are unchanged, and there is one entry per file. Thread-safe: records are built on worker
-/// threads, and two callers asking for the same file at once share one build.
+/// The last few values built from saves, so comparing a save with the one before it, or stepping
+/// back through saves, does not decode a file twice. An entry is used only while the save's
+/// <see cref="SaveStamp"/> is unchanged, and there is one entry per save. Thread-safe: values are built on
+/// worker threads, and two callers asking for the same save at once share one build.
 /// </summary>
-/// <typeparam name="T">The record type (the app caches <see cref="Core.Explorer.ExplorerRecord"/>).</typeparam>
+/// <typeparam name="T">The value type (the app caches explorer records and Timeline points).</typeparam>
+/// <param name="capacity">Entries kept; the least recently used goes first.</param>
+/// <param name="stamp">A save's version now (<see cref="ISaveSource.Stamp"/>), or null when it is gone.</param>
 // The annotation is what Lazy<T> asks of its T, for trimming: Lazy can make a T with its
 // parameterless constructor, but only when given no factory, and this class always gives one.
-public sealed class RecordCache<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(int capacity)
+public sealed class RecordCache<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(int capacity, Func<string, SaveStamp?> stamp)
     where T : class
 {
     private readonly Lock gate = new();
@@ -29,8 +32,7 @@ public sealed class RecordCache<[DynamicallyAccessedMembers(DynamicallyAccessedM
     public T GetOrAdd(string path, Func<string, T> build)
     {
         ArgumentNullException.ThrowIfNull(build);
-        var info = new FileInfo(path);
-        var (length, written) = info.Exists ? (info.Length, info.LastWriteTimeUtc) : (-1L, DateTime.MinValue);
+        var now = stamp(path);
         Entry entry;
         lock (gate)
         {
@@ -45,9 +47,9 @@ public sealed class RecordCache<[DynamicallyAccessedMembers(DynamicallyAccessedM
                 entries.Remove(node);
             }
 
-            entry = node is not null && node.Value.Length == length && node.Value.Written == written
+            entry = node is not null && node.Value.Stamp == now
                 ? node.Value
-                : new Entry(path, length, written, new Lazy<T>(() => build(path), LazyThreadSafetyMode.ExecutionAndPublication));
+                : new Entry(path, now, new Lazy<T>(() => build(path), LazyThreadSafetyMode.ExecutionAndPublication));
             entries.AddFirst(entry);
             while (entries.Count > capacity)
             {
@@ -70,5 +72,5 @@ public sealed class RecordCache<[DynamicallyAccessedMembers(DynamicallyAccessedM
         }
     }
 
-    private sealed record Entry(string Path, long Length, DateTime Written, Lazy<T> Record);
+    private sealed record Entry(string Path, SaveStamp? Stamp, Lazy<T> Record);
 }

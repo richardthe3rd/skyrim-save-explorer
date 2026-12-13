@@ -54,53 +54,57 @@ public class LibraryTests
     [Fact]
     public void Scan_reads_headers_and_lists_unreadable_files()
     {
-        var dir = Directory.CreateTempSubdirectory("essexplorer-");
-        try
-        {
-            File.WriteAllBytes(Path.Combine(dir.FullName, "Save1_AAAAAAAA_0_x.ess"), Build());
-            File.WriteAllBytes(Path.Combine(dir.FullName, "broken.ess"), [1, 2, 3]);
-            File.WriteAllBytes(Path.Combine(dir.FullName, "Save1_AAAAAAAA_0_x.skse"), [1, 2, 3]);
+        var source = new MemorySaves { ["Save1_AAAAAAAA_0_x.ess"] = Build(), ["broken.ess"] = [1, 2, 3] };
 
-            var catalog = SaveCatalog.Scan(dir.FullName, TestContext.Current.CancellationToken);
+        var catalog = SaveCatalog.Scan(source, TestContext.Current.CancellationToken);
 
-            Assert.Equal("Aldric", Assert.Single(catalog.Characters).Name);
-            Assert.Equal("broken.ess", Path.GetFileName(Assert.Single(catalog.Unreadable).Path));
-        }
-        finally
-        {
-            dir.Delete(recursive: true);
-        }
+        Assert.Equal("Aldric", Assert.Single(catalog.Characters).Name);
+        Assert.Equal("broken.ess", Assert.Single(catalog.Unreadable).Path);
     }
 
     [Fact]
     public void Scan_of_many_files_is_ordered_whatever_order_the_reads_finish_in()
     {
-        var dir = Directory.CreateTempSubdirectory("essexplorer-");
-        try
+        var source = new MemorySaves();
+        var save = Build();
+        for (var i = 0; i < 40; i++)
         {
-            var save = Build();
-            for (var i = 0; i < 40; i++)
-            {
-                File.WriteAllBytes(Path.Combine(dir.FullName, $"Save{i}_{i % 3:X8}_0_x.ess"), save);
-                File.WriteAllBytes(Path.Combine(dir.FullName, $"broken{i:D2}.ess"), [1, 2, 3]);
-            }
-
-            var cancel = TestContext.Current.CancellationToken;
-            var first = SaveCatalog.Scan(dir.FullName, cancel);
-            var second = SaveCatalog.Scan(dir.FullName, cancel);
-
-            Assert.Equal(3, first.Characters.Count);
-            Assert.Equal(40, first.Characters.Sum(c => c.Saves.Count));
-            Assert.Equal(40, first.Unreadable.Count);
-            Assert.Equal(first.Unreadable.Select(u => u.Path).Order(StringComparer.Ordinal), first.Unreadable.Select(u => u.Path));
-            Assert.Equal(
-                first.Characters.SelectMany(c => c.Saves).Select(s => s.Path),
-                second.Characters.SelectMany(c => c.Saves).Select(s => s.Path));
+            source[$"Save{i}_{i % 3:X8}_0_x.ess"] = save;
+            source[$"broken{i:D2}.ess"] = [1, 2, 3];
         }
-        finally
-        {
-            dir.Delete(recursive: true);
-        }
+
+        var cancel = TestContext.Current.CancellationToken;
+        var first = SaveCatalog.Scan(source, cancel);
+        var second = SaveCatalog.Scan(source, cancel);
+
+        Assert.Equal(3, first.Characters.Count);
+        Assert.Equal(40, first.Characters.Sum(c => c.Saves.Count));
+        Assert.Equal(40, first.Unreadable.Count);
+        Assert.Equal(first.Unreadable.Select(u => u.Path).Order(StringComparer.Ordinal), first.Unreadable.Select(u => u.Path));
+        Assert.Equal(
+            first.Characters.SelectMany(c => c.Saves).Select(s => s.Path),
+            second.Characters.SelectMany(c => c.Saves).Select(s => s.Path));
+    }
+
+    [Fact]
+    public void A_save_that_cannot_be_opened_is_listed_as_unreadable()
+    {
+        var source = new MemorySaves { ["Save1_AAAAAAAA_0_x.ess"] = Build() };
+        source.Unopenable.Add("Save2_AAAAAAAA_0_x.ess");
+
+        var catalog = SaveCatalog.Scan(source, TestContext.Current.CancellationToken);
+
+        Assert.Single(catalog.Characters);
+        var unreadable = Assert.Single(catalog.Unreadable);
+        Assert.Equal(("Save2_AAAAAAAA_0_x.ess", "locked"), (unreadable.Path, unreadable.Error));
+    }
+
+    [Fact]
+    public void A_failure_to_list_reaches_the_caller_as_itself()
+    {
+        var source = new MemorySaves { ListFails = true };
+
+        Assert.Throws<IOException>(() => SaveCatalog.Scan(source, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -170,9 +174,9 @@ public class LibraryTests
     }
 
     [Fact]
-    public void Scan_of_a_missing_folder_is_empty()
+    public void Scan_of_a_source_with_no_saves_is_empty()
     {
-        Assert.Same(SaveCatalog.Empty, SaveCatalog.Scan(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")), TestContext.Current.CancellationToken));
+        Assert.Same(SaveCatalog.Empty, SaveCatalog.Scan(new MemorySaves(), TestContext.Current.CancellationToken));
     }
 
     [Fact]
