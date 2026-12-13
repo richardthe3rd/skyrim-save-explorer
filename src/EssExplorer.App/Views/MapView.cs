@@ -20,7 +20,6 @@ public sealed class MapView : Control
     public static readonly StyledProperty<MapViewModel?> MapProperty =
         AvaloniaProperty.Register<MapView, MapViewModel?>(nameof(Map));
 
-    private const double Cell = 4096; // world units per exterior cell
     private const double HitRadius = 10;
 
     static MapView()
@@ -70,14 +69,14 @@ public sealed class MapView : Control
                 }
             }
 
-            for (var gx = Math.Ceiling(f.X0 / Cell / 10) * 10; gx * Cell <= f.X1; gx += 10)
+            for (var gx = Math.Ceiling(f.X0 / MapFrame.Cell / 10) * 10; gx * MapFrame.Cell <= f.X1; gx += 10)
             {
-                context.DrawLine(grid, f.P(gx * Cell, f.Y0), f.P(gx * Cell, f.Y1));
+                context.DrawLine(grid, f.P(gx * MapFrame.Cell, f.Y0), f.P(gx * MapFrame.Cell, f.Y1));
             }
 
-            for (var gy = Math.Ceiling(f.Y0 / Cell / 10) * 10; gy * Cell <= f.Y1; gy += 10)
+            for (var gy = Math.Ceiling(f.Y0 / MapFrame.Cell / 10) * 10; gy * MapFrame.Cell <= f.Y1; gy += 10)
             {
-                context.DrawLine(grid, f.P(f.X0, gy * Cell), f.P(f.X1, gy * Cell));
+                context.DrawLine(grid, f.P(f.X0, gy * MapFrame.Cell), f.P(f.X1, gy * MapFrame.Cell));
             }
 
             if (map.ShowTrail && map.Trail.Count > 0)
@@ -164,23 +163,16 @@ public sealed class MapView : Control
             return null;
         }
 
-        static double Distance(Point a, Point b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Y - b.Y) * (a.Y - b.Y)));
-        var candidates = Visible(map).Select(m => (Text: m.Describe(), At: f.P(m.X, m.Y)))
-            .Concat(map.ShowTrail ? map.Trail.Select(t => (Text: t.Describe(), At: f.P(t.X, t.Y))) : [])
-            .Concat(map.Here is { } h ? [(Text: "This save", At: f.P(h.X, h.Y))] : [])
-            .Select(c => (c.Text, D: Distance(c.At, at)))
-            .Where(c => c.D <= HitRadius)
-            .OrderBy(c => c.D)
-            .ToList();
-        if (candidates.Count == 0)
-        {
-            return null;
-        }
-
-        var cellX = Math.Floor(f.WorldX(at.X) / Cell);
-        var cellY = Math.Floor(f.WorldY(at.Y) / Cell);
-        return candidates[0].Text + string.Format(CultureInfo.CurrentCulture, " (cell {0}, {1})", cellX, cellY);
+        var candidates = Visible(map).Select(m => (Text: m.Describe(), m.X, m.Y))
+            .Concat(map.ShowTrail ? map.Trail.Select(t => (Text: t.Describe(), t.X, t.Y)) : [])
+            .Concat(map.Here is { } h ? [(Text: "This save", h.X, h.Y)] : [])
+            .Select(c => new Tip(c.Text, f.P(c.X, c.Y)));
+        return HitTest.Nearest(candidates, c => c.At, at, HitRadius) is { } nearest
+            ? nearest.Text + string.Format(CultureInfo.CurrentCulture, " (cell {0}, {1})", f.CellX(at.X), f.CellY(at.Y))
+            : null;
     }
+
+    private sealed record Tip(string Text, Point At);
 
     /// <summary>World bounds of everything plotted, padded 6 %, fitted into the control with north up.</summary>
     private MapFrame? Frame()
@@ -190,40 +182,60 @@ public sealed class MapView : Control
             return null;
         }
 
-        var xs = map.Markers.Select(m => m.X).Concat(map.Trail.Select(t => t.X)).ToList();
-        var ys = map.Markers.Select(m => m.Y).Concat(map.Trail.Select(t => t.Y)).ToList();
-        if (map.Here is { } here)
-        {
-            xs.Add(here.X);
-            ys.Add(here.Y);
-        }
+        var points = map.Markers.Select(m => (m.X, m.Y)).Concat(map.Trail.Select(t => (t.X, t.Y)))
+            .Concat(map.Here is { } here ? [(here.X, here.Y)] : []);
+        return MapFrame.Fit(points, Bounds.Size);
+    }
 
-        if (xs.Count == 0 || Bounds.Width < 10 || Bounds.Height < 10)
+    private IBrush Brush(string key, IBrush fallback) =>
+        this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : fallback;
+}
+
+/// <summary>
+/// The world area shown on the map, fitted into a control with north up: world X grows to the right,
+/// world Y grows up the screen.
+/// </summary>
+internal sealed record MapFrame(double X0, double X1, double Y0, double Y1, double Scale, Point Origin, double Width, double Height)
+{
+    /// <summary>World units per exterior cell.</summary>
+    public const double Cell = 4096;
+
+    /// <summary>
+    /// The frame for <paramref name="points"/> (world X, Y): their bounds padded by 6 % of the larger
+    /// side and at least one cell, scaled to fit <paramref name="size"/> and centred in it. None when there
+    /// is nothing to plot or the control is under 10 px either way.
+    /// </summary>
+    public static MapFrame? Fit(IEnumerable<(double X, double Y)> points, Size size)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+        var list = points.ToList();
+        if (list.Count == 0 || size.Width < 10 || size.Height < 10)
         {
             return null;
         }
 
-        double x0 = xs.Min(), x1 = xs.Max(), y0 = ys.Min(), y1 = ys.Max();
+        double x0 = list.Min(p => p.X), x1 = list.Max(p => p.X), y0 = list.Min(p => p.Y), y1 = list.Max(p => p.Y);
         var pad = Math.Max(Math.Max(x1 - x0, y1 - y0) * 0.06, Cell);
         x0 -= pad;
         x1 += pad;
         y0 -= pad;
         y1 += pad;
-        var scale = Math.Min(Bounds.Width / (x1 - x0), Bounds.Height / (y1 - y0));
+        var scale = Math.Min(size.Width / (x1 - x0), size.Height / (y1 - y0));
         var w = (x1 - x0) * scale;
         var h = (y1 - y0) * scale;
-        return new MapFrame(x0, x1, y0, y1, scale, new Point((Bounds.Width - w) / 2, (Bounds.Height - h) / 2), w, h);
+        return new MapFrame(x0, x1, y0, y1, scale, new Point((size.Width - w) / 2, (size.Height - h) / 2), w, h);
     }
 
-    private IBrush Brush(string key, IBrush fallback) =>
-        this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : fallback;
+    /// <summary>The control point for world position (<paramref name="x"/>, <paramref name="y"/>).</summary>
+    public Point P(double x, double y) => new(Origin.X + ((x - X0) * Scale), Origin.Y + ((Y1 - y) * Scale));
 
-    private sealed record MapFrame(double X0, double X1, double Y0, double Y1, double Scale, Point Origin, double Width, double Height)
-    {
-        public Point P(double x, double y) => new(Origin.X + ((x - X0) * Scale), Origin.Y + ((Y1 - y) * Scale));
+    public double WorldX(double screen) => X0 + ((screen - Origin.X) / Scale);
 
-        public double WorldX(double screen) => X0 + ((screen - Origin.X) / Scale);
+    public double WorldY(double screen) => Y1 - ((screen - Origin.Y) / Scale);
 
-        public double WorldY(double screen) => Y1 - ((screen - Origin.Y) / Scale);
-    }
+    /// <summary>The exterior cell column under control X <paramref name="screen"/>.</summary>
+    public double CellX(double screen) => Math.Floor(WorldX(screen) / Cell);
+
+    /// <summary>The exterior cell row under control Y <paramref name="screen"/>.</summary>
+    public double CellY(double screen) => Math.Floor(WorldY(screen) / Cell);
 }

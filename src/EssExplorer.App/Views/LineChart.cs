@@ -19,10 +19,6 @@ public sealed class LineChart : Control
     public static readonly StyledProperty<SeriesChart?> ChartProperty =
         AvaloniaProperty.Register<LineChart, SeriesChart?>(nameof(Chart));
 
-    private const double Left = 48;
-    private const double Right = 20;
-    private const double Top = 10;
-    private const double Bottom = 24;
     private const double DotRadius = 4;
     private const double HitRadius = 12;
 
@@ -63,19 +59,20 @@ public sealed class LineChart : Control
         var grid = new Pen(Brush("SystemControlForegroundBaseLowBrush", Brushes.LightGray), 1);
         var surface = Brush("SystemControlBackgroundAltHighBrush", Brushes.White);
 
-        var w = Bounds.Width;
-        var h = Bounds.Height;
-        var maxValue = chart.MaxValue > 0 ? chart.MaxValue : 1;
+        var layout = ChartLayout.For(chart, Bounds.Size);
+        var (left, right) = (ChartLayout.Left, Bounds.Width - ChartLayout.Right);
+        var top = layout.Y(layout.MaxValue);
+        var baseline = layout.Y(0);
 
         // Recessive grid: baseline, top line at the maximum, and an hour tick every few hours.
-        context.DrawLine(grid, new Point(Left, Y(0)), new Point(w - Right, Y(0)));
-        context.DrawLine(grid, new Point(Left, Y(maxValue)), new Point(w - Right, Y(maxValue)));
-        Text(context, Formats.Number(maxValue), new Point(Left - 6, Y(maxValue)), muted, alignRight: true);
-        Text(context, "0", new Point(Left - 6, Y(0)), muted, alignRight: true);
-        var step = TickStep(chart.MaxHours, w - Left - Right);
+        context.DrawLine(grid, new Point(left, baseline), new Point(right, baseline));
+        context.DrawLine(grid, new Point(left, top), new Point(right, top));
+        Text(context, Formats.Number(layout.MaxValue), new Point(left - 6, top), muted, alignRight: true);
+        Text(context, "0", new Point(left - 6, baseline), muted, alignRight: true);
+        var step = TickStep(chart.MaxHours, layout.PlotWidth);
         for (var t = 0.0; t <= chart.MaxHours; t += step)
         {
-            Text(context, $"{t.ToString(CultureInfo.CurrentCulture)} h", new Point(X(t), h - Bottom + 12), muted, alignRight: false, centre: true);
+            Text(context, $"{t.ToString(CultureInfo.CurrentCulture)} h", new Point(layout.X(t), Bounds.Height - ChartLayout.Bottom + 12), muted, alignRight: false, centre: true);
         }
 
         // No line across an unreadable save, or a save without this value.
@@ -84,7 +81,7 @@ public sealed class LineChart : Control
         {
             if (!chart.Points[i].AfterGap)
             {
-                context.DrawLine(line, P(chart.Points[i - 1]), P(chart.Points[i]));
+                context.DrawLine(line, layout.At(chart.Points[i - 1]), layout.At(chart.Points[i]));
             }
         }
 
@@ -92,12 +89,8 @@ public sealed class LineChart : Control
         var ring = new Pen(surface, 2);
         foreach (var p in chart.Points)
         {
-            context.DrawEllipse(accent, ring, P(p), DotRadius, DotRadius);
+            context.DrawEllipse(accent, ring, layout.At(p), DotRadius, DotRadius);
         }
-
-        double X(double hours) => Left + ((w - Left - Right) * hours / chart.MaxHours);
-        double Y(double value) => Top + ((h - Top - Bottom) * (1 - (value / maxValue)));
-        Point P(ChartPoint p) => new(X(p.Hours), Y(p.Value));
     }
 
     /// <summary>Hours between axis labels: the smallest round step that leaves room for each label.</summary>
@@ -135,24 +128,9 @@ public sealed class LineChart : Control
         ToolTip.SetIsOpen(this, false);
     }
 
-    /// <summary>The dot nearest the pointer, within <see cref="HitRadius"/> in both directions.</summary>
-    private ChartPoint? Nearest(Point at)
-    {
-        if (Chart is not { Points.Count: > 0 } chart)
-        {
-            return null;
-        }
-
-        var maxValue = chart.MaxValue > 0 ? chart.MaxValue : 1;
-        var w = Bounds.Width;
-        var h = Bounds.Height;
-        var best = chart.Points
-            .Select(p => (Point: p, X: Left + ((w - Left - Right) * p.Hours / chart.MaxHours), Y: Top + ((h - Top - Bottom) * (1 - (p.Value / maxValue)))))
-            .MinBy(p => Distance(p.X, p.Y));
-        return Distance(best.X, best.Y) <= HitRadius ? best.Point : null;
-
-        double Distance(double x, double y) => Math.Sqrt(((x - at.X) * (x - at.X)) + ((y - at.Y) * (y - at.Y)));
-    }
+    /// <summary>The dot nearest the pointer, within <see cref="HitRadius"/>.</summary>
+    private ChartPoint? Nearest(Point at) =>
+        Chart is { Points.Count: > 0 } chart ? ChartLayout.For(chart, Bounds.Size).Nearest(chart.Points, at, HitRadius) : null;
 
     private IBrush Brush(string key, IBrush fallback) =>
         this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : fallback;
@@ -162,5 +140,41 @@ public sealed class LineChart : Control
         var formatted = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 12, brush);
         var x = alignRight ? at.X - formatted.Width : centre ? at.X - (formatted.Width / 2) : at.X;
         context.DrawText(formatted, new Point(x, at.Y - (formatted.Height / 2)));
+    }
+}
+
+/// <summary>
+/// Where a chart's values fall in a control of the given size: hours played across from 0 to
+/// <see cref="MaxHours"/>, values up from 0 to <see cref="MaxValue"/>, inside fixed margins for the labels.
+/// </summary>
+internal readonly record struct ChartLayout(double Width, double Height, double MaxHours, double MaxValue)
+{
+    public const double Left = 48;
+    public const double Right = 20;
+    public const double Top = 10;
+    public const double Bottom = 24;
+
+    /// <summary>The layout for <paramref name="chart"/>; a chart whose values are all 0 or less gets a y axis to 1.</summary>
+    public static ChartLayout For(SeriesChart chart, Size size)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        return new(size.Width, size.Height, chart.MaxHours, chart.MaxValue > 0 ? chart.MaxValue : 1);
+    }
+
+    public double PlotWidth => Width - Left - Right;
+
+    public double PlotHeight => Height - Top - Bottom;
+
+    public double X(double hours) => Left + (PlotWidth * hours / MaxHours);
+
+    public double Y(double value) => Top + (PlotHeight * (1 - (value / MaxValue)));
+
+    public Point At(ChartPoint point) => new(X(point.Hours), Y(point.Value));
+
+    /// <summary>The dot nearest <paramref name="pointer"/>, if no more than <paramref name="radius"/> away.</summary>
+    public ChartPoint? Nearest(IEnumerable<ChartPoint> points, Point pointer, double radius)
+    {
+        var layout = this;
+        return HitTest.Nearest(points, layout.At, pointer, radius);
     }
 }
