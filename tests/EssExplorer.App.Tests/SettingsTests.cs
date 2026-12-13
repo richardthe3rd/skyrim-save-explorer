@@ -120,19 +120,19 @@ public class SettingsTests
     }
 
     [AvaloniaFact]
-    public async Task A_failure_reading_the_folders_clears_the_saves_and_is_logged()
+    public async Task A_failed_Data_folder_search_still_shows_the_saves_and_says_why()
     {
-        var vm = new MainWindowViewModel(new AppSettings(), new FixedLocator(Ui.TestSaves));
+        var vm = new MainWindowViewModel(new AppSettings(), new FailingLocator(Ui.TestSaves));
+
         await vm.RefreshAsync();
-        Assert.NotEmpty(vm.Characters);
 
-        var failing = new MainWindowViewModel(new AppSettings(), new FailingLocator(Ui.TestSaves));
-        await failing.RefreshAsync();
-
-        Assert.Empty(failing.Characters);
-        Assert.Null(failing.SelectedCharacter);
-        Assert.Null(failing.Details);
-        Assert.Equal($"Could not read {Ui.TestSaves}: The network path was not found.", failing.Status);
-        Assert.Equal([failing.Status], Logged(failing, "saves folder"));
+        Assert.NotEmpty(vm.Characters); // the saves folder was read
+        Assert.NotNull(vm.SelectedCharacter);
+        Assert.Null(vm.DataFolder);
+        Assert.DoesNotContain("Could not read", vm.Status, StringComparison.Ordinal);
+        Assert.Empty(Logged(vm, "saves folder"));
+        Assert.Equal(
+            ["the search for the Data folder failed, so names are not shown: The network path was not found."],
+            Logged(vm, "game data"));
     }
 }
