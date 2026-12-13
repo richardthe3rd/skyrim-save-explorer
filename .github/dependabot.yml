@@ -1,5 +1,7 @@
 # Dependabot version updates. Commit messages follow Conventional Commits (see CLAUDE.md):
 # "build(deps): bump ..." for NuGet and the SDK, "ci(deps): bump ..." for workflow actions.
+# The nuget entry also updates the local tools manifest, but only at .config/dotnet-tools.json:
+# Dependabot does not look for a dotnet-tools.json in the repository root.
 # Not covered: tools/python (only lower bounds, >=, in pyproject.toml) and the git-cliff
 # version pinned inside release.yml's run step.
 version: 2
