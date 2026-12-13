@@ -157,6 +157,18 @@ public class LibraryTests
     {
         Assert.Same(Thumbnail.Empty, Thumbnail.FromScreenshot(new byte[10], 4, 2));
         Assert.Same(Thumbnail.Empty, Thumbnail.FromScreenshot([], 0, 0));
+        Assert.Same(Thumbnail.Empty, Thumbnail.FromScreenshot([], 0, 5)); // no columns
+        Assert.Same(Thumbnail.Empty, Thumbnail.FromScreenshot([], 5, 0)); // no rows
+        Assert.Same(Thumbnail.Empty, Thumbnail.FromScreenshot(new byte[4 * ((1 << 16) + 1)], 1, (1 << 16) + 1)); // over 65536 rows
+    }
+
+    [Fact]
+    public void A_screenshot_65536_pixels_tall_is_the_largest_kept()
+    {
+        var t = Thumbnail.FromScreenshot(new byte[(1 << 16) * 4], 1, 1 << 16);
+
+        Assert.Equal((1, 1 << 16), (t.Width, t.Height));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Thumbnail.FromScreenshot(new byte[4], 1, 1, maxWidth: 0));
     }
 
     [Fact]

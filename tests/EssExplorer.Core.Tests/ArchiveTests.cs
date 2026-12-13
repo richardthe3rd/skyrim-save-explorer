@@ -85,10 +85,11 @@ public class ArchiveTests
     private static byte[] Archive(uint version, uint flags, params Entry[] entries)
     {
         var folders = entries.GroupBy(e => e.Folder).ToList();
-        var folderNames = folders.Sum(f => f.Key.Length + 1);
+        var withFolderNames = (flags & 0x1) != 0;
+        var folderNames = withFolderNames ? folders.Sum(f => f.Key.Length + 1) : 0;
         var fileNames = entries.Sum(e => e.Name.Length + 1);
         var folderRecordSize = version == 105 ? 24 : 16;
-        var dataStart = 36 + (folders.Count * folderRecordSize) + folders.Count + folderNames + (entries.Length * 16) + fileNames;
+        var dataStart = 36 + (folders.Count * folderRecordSize) + (withFolderNames ? folders.Count : 0) + folderNames + (entries.Length * 16) + fileNames;
 
         var output = new List<byte>();
         output.AddRange("BSA\0"u8.ToArray());
@@ -118,8 +119,12 @@ public class ArchiveTests
         var data = new List<byte>();
         foreach (var f in folders)
         {
-            output.Add((byte)(f.Key.Length + 1));
-            output.AddRange([.. Encoding.ASCII.GetBytes(f.Key), 0]);
+            if (withFolderNames)
+            {
+                output.Add((byte)(f.Key.Length + 1));
+                output.AddRange([.. Encoding.ASCII.GetBytes(f.Key), 0]);
+            }
+
             foreach (var e in f)
             {
                 var block = (flags & 0x100) != 0 ? [(byte)(f.Key.Length + 1 + e.Name.Length), .. Encoding.ASCII.GetBytes($@"{f.Key}\{e.Name}"), .. e.Stored] : e.Stored;
@@ -323,5 +328,70 @@ public class ArchiveTests
         Assert.Equal("abc"u8.ToArray(), ReadAll(bsa.Open(@"strings\b.txt"))); // the file after another: skipped up to by reading
         Assert.Equal(Hello, ReadAll(bsa.Open(@"strings\a.strings")));
         Assert.Equal([@"strings\a.strings", @"strings\b.txt"], bsa.Paths.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void An_archive_without_folder_names_finds_its_files_by_name_alone()
+    {
+        var bsa = Open(Archive(105, 0x2, new Entry("", "a.txt", "abc"u8.ToArray())));
+
+        Assert.Equal(["a.txt"], bsa.Paths);
+        Assert.Equal("abc"u8.ToArray(), ReadAll(bsa.Open("A.TXT")));
+    }
+
+    [Fact]
+    public void A_directory_that_reaches_the_archive_s_last_byte_is_read()
+    {
+        // Only empty files: no file data follows the directory.
+        var bsa = Open(Archive(105, 0x3, new Entry("a", "empty.txt", [])));
+
+        Assert.Empty(ReadAll(bsa.Open(@"a\empty.txt")));
+    }
+
+    [Fact]
+    public void A_later_plugin_s_archive_overrides_an_earlier_one()
+    {
+        var files = new Files(new()
+        {
+            ["First.bsa"] = Archive(105, 0x3, new Entry("a", "x.txt", "first"u8.ToArray())),
+            ["Second.bsa"] = Archive(105, 0x3, new Entry("a", "x.txt", "second"u8.ToArray())),
+        });
+
+        Assert.Equal("second"u8.ToArray(), ReadAll(GameDataFiles.WithArchives(files, ["First.esp", "Second.esp"]).Open(@"a\x.txt")));
+        Assert.Equal("first"u8.ToArray(), ReadAll(GameDataFiles.WithArchives(files, ["Second.esp", "First.esp"]).Open(@"a\x.txt")));
+    }
+
+    private sealed class Failing(string message) : IDataFiles
+    {
+        public Stream? Open(string relativePath) => throw new IOException(message);
+    }
+
+    [Fact]
+    public void When_every_source_fails_the_first_source_s_error_is_thrown()
+    {
+        var data = new LayeredDataFiles(new Failing("first"), new Failing("second"));
+
+        Assert.Equal("first", Assert.Throws<IOException>(() => data.Open("a.txt")).Message);
+    }
+
+    public static TheoryData<string, byte[]> CutShort()
+    {
+        var good = Archive(105, 0x1 | 0x2, new Entry("strings", "a.strings", "abcdefgh"u8.ToArray()));
+        byte[] huge = [.. "BSA\0"u8, .. U32(105), .. U32(36), .. U32(0x3), .. U32(0x10000000), .. U32(0), .. U32(0), .. U32(0), .. new byte[4]];
+        return new()
+        {
+            { "directory cut short", good[..50] },
+            { "file data cut short", good[..^3] },
+            { "a directory larger than any archive", huge },
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(CutShort))]
+    public void A_damaged_archive_in_a_stream_that_cannot_seek_is_a_DecodeException(string what, byte[] bytes)
+    {
+        // No length to check against: the reads themselves must fail cleanly.
+        Assert.NotNull(what);
+        Assert.Throws<DecodeException>(() => ReadAll(BsaArchive.Read(() => new ForwardOnly(bytes)).Open(@"strings\a.strings")));
     }
 }
