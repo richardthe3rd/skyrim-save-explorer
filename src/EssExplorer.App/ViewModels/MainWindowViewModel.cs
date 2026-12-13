@@ -189,10 +189,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SaveCatalog catalog;
         string? data;
         DataFolderSearch search;
+        string? searchError;
         try
         {
-            (catalog, search) = await Task.Run(() => (SaveCatalog.Scan(folder),
-                settings.DataFolder is { } chosen ? new DataFolderSearch(chosen, "chosen in settings", 0) : locator.FindDataFolder()));
+            (catalog, (search, searchError)) = await Task.Run(() => (SaveCatalog.Scan(folder), FindDataFolder()));
             data = search.Folder;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
@@ -241,7 +241,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
             }
         }
 
-        if (data is null && !loggedNoDataFolder)
+        if (searchError is not null)
+        {
+            Log.Add("game data", $"the search for the Data folder failed, so names are not shown: {searchError}");
+        }
+        else if (data is null && !loggedNoDataFolder)
         {
             Log.Add("game data", $"no Data folder holding {GameFolders.MasterFile} found ({dataFolderTried} game folder(s) tried)");
         }
@@ -268,6 +272,27 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (SelectedCharacter is null)
         {
             ClearDetails(); // nothing to show: also drop a file opened from elsewhere or an old error
+        }
+    }
+
+    /// <summary>
+    /// The Data folder: the one chosen in the settings, else the locator's search. A search that fails (a drive or
+    /// share that cannot be read) counts as not found, with the reason, so the saves are still shown.
+    /// </summary>
+    private (DataFolderSearch Search, string? Error) FindDataFolder()
+    {
+        if (settings.DataFolder is { } chosen)
+        {
+            return (new DataFolderSearch(chosen, "chosen in settings", 0), null);
+        }
+
+        try
+        {
+            return (locator.FindDataFolder(), null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
+        {
+            return (new DataFolderSearch(null, null, 0), e.Message);
         }
     }
 
