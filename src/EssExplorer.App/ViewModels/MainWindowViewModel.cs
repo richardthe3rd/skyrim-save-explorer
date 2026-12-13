@@ -16,6 +16,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly AppSettings settings;
     private readonly IGameLocator locator;
     private readonly SaveLoader loader;
+    private readonly Func<string, ISaveSource> savesIn;
+    private ISaveSource saves; // the saves folder's, as of the last refresh
     private int loadVersion;
     private int refreshVersion;
     private string? dataFolderFoundBy;
@@ -28,14 +30,19 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly HashSet<(string Path, string Error)> loggedUnreadable = [];
     private bool loggedNoDataFolder;
 
-    public MainWindowViewModel(AppSettings settings, IGameLocator locator)
+    /// <param name="settings">The saved settings; changes are written back to them.</param>
+    /// <param name="locator">Finds the default saves folder and the game's Data folder.</param>
+    /// <param name="savesIn">The source of saves for a saves folder; by default the folder on disk.</param>
+    public MainWindowViewModel(AppSettings settings, IGameLocator locator, Func<string, ISaveSource>? savesIn = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(locator);
         this.settings = settings;
         this.locator = locator;
-        loader = new SaveLoader(() => DataFolder);
+        this.savesIn = savesIn ?? (folder => new FolderSaves(folder));
         SavesFolder = settings.SavesFolder ?? locator.DefaultSavesFolder;
+        saves = this.savesIn(SavesFolder);
+        loader = new SaveLoader(() => DataFolder, () => saves);
         Theme = Themes.Contains(settings.Theme) ? settings.Theme : "System";
         MapImage = new MapImageViewModel(settings.Map, SaveSettings);
         if (settings.LoadError is { } error)
@@ -182,6 +189,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public async Task RefreshAsync()
     {
         var folder = SavesFolder;
+        var source = this.saves = savesIn(folder);
         var version = ++refreshVersion;
         var previous = SelectedCharacter?.Key;
         var previousSave = SelectedSave?.Path;
@@ -192,7 +200,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         string? searchError;
         try
         {
-            (catalog, (search, searchError)) = await Task.Run(() => (SaveCatalog.Scan(folder), FindDataFolder()));
+            (catalog, (search, searchError)) = await Task.Run(() => (SaveCatalog.Scan(source), FindDataFolder()));
             data = search.Folder;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)

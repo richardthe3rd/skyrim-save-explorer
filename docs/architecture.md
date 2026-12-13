@@ -15,7 +15,7 @@ See also [design.md](design.md): the design as the code implements it, component
 ## Data flow
 
 ```
-Saves folder ──SaveCatalog.Scan──► SaveSummary (header + thumbnail, no body)    [fast, every .ess]
+ISaveSource ───SaveCatalog.Scan──► SaveSummary (header + thumbnail, no body)    [fast, every .ess]
                                      │ grouped by character ID in the file name
                                      ▼
                               CharacterViewModel / SaveViewModel   (picker, save strip)
@@ -47,10 +47,10 @@ Saves folder ──SaveCatalog.Scan──► SaveSummary (header + thumbnail, no
 Decoding runs on a worker thread (`Task.Run`); only the latest selection's result is shown
 (`loadVersion` in `MainWindowViewModel`). After a save is shown, the character's previous save is
 read for the Changes tab, which shows `ExplorerDiff.Compare` (Core) of the two explorer records. `RecordCache` keeps the last eight explorer records (checked against the
-file's size and write time), so stepping back through saves decodes each file once.
+save's `SaveStamp`: size and write time), so stepping back through saves decodes each file once.
 The Timeline tab reads every save of the
 character when first shown (oldest first, in the background) and keeps one small set of values per
-save, also checked against size and write time.
+save, in a second `RecordCache` checked the same way.
 
 ## How sure each part is
 

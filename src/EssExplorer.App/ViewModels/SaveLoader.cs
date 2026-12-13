@@ -2,6 +2,7 @@ using EssExplorer.App.Services;
 using EssExplorer.Core.Decoding;
 using EssExplorer.Core.Explorer;
 using EssExplorer.Core.GameData;
+using EssExplorer.Core.Library;
 
 namespace EssExplorer.App.ViewModels;
 
@@ -18,19 +19,30 @@ public sealed record LoadedSave(
 /// <summary>
 /// Reads saves for the main screen: explorer records, the names for each load order, and Timeline
 /// values. It owns every cache that depends on the Data folder, so <see cref="ForgetNames"/> is the one
-/// place a folder change has to reach. Reading runs on <c>Task.Run</c>; the caches take a lock where a
-/// worker writes them.
+/// place a folder change has to reach. Saves are read through an <see cref="ISaveSource"/>. Reading runs on
+/// <c>Task.Run</c>; the caches are thread-safe.
 /// </summary>
 public sealed class SaveLoader
 {
+    /// <summary>Timeline points kept: one per save, for a long playthrough's saves.</summary>
+    private const int PointsKept = 10_000;
+
     private readonly GameNames names;
-    private readonly RecordCache<ExplorerRecord> records = new(8);
+    private readonly Func<ISaveSource> saves;
+    private readonly RecordCache<ExplorerRecord> records;
+    private readonly RecordCache<TimelinePoint> points;
     private readonly Dictionary<string, TimelineViewModel> timelines = new(StringComparer.Ordinal);
-    private readonly Lock pointsGate = new();
-    private readonly Dictionary<string, (long Length, DateTime Written, TimelinePoint Point)> points = new(StringComparer.Ordinal);
 
     /// <param name="dataFolder">The game's Data folder now, or null; asked each time names are read.</param>
-    public SaveLoader(Func<string?> dataFolder) => names = new GameNames(dataFolder);
+    /// <param name="saves">Where saves are read from now; asked each time one is read.</param>
+    public SaveLoader(Func<string?> dataFolder, Func<ISaveSource> saves)
+    {
+        ArgumentNullException.ThrowIfNull(saves);
+        names = new GameNames(dataFolder);
+        this.saves = saves;
+        records = new(8, key => saves().Stamp(key));
+        points = new(PointsKept, key => saves().Stamp(key));
+    }
 
     /// <summary>The language of the strings files read.</summary>
     public string Language => names.Language;
@@ -100,32 +112,23 @@ public sealed class SaveLoader
     /// <summary>The explorer record, named from the game's plugins when the Data folder is known.</summary>
     private ExplorerRecord Build(string path)
     {
-        var save = SaveFileReader.ReadSave(path);
+        var save = ReadSave(path);
         return new ExplorerData(names.For(save.Plugins, save.LightPlugins), names.IngredientEffects(save.Plugins, save.LightPlugins)).Read(save);
     }
 
     /// <summary>
-    /// A save's Timeline values, kept while the file's size and write time are unchanged. Read without
+    /// A save's Timeline values, kept while the save is unchanged. Read without
     /// quests, map markers or followers and without names: the Timeline uses none of them, and
     /// leaving them out makes a read three to four times faster (Save 7: about 50 ms, not 170).
     /// </summary>
-    private TimelinePoint ReadPoint(string path, string title)
+    private TimelinePoint ReadPoint(string path, string title) =>
+        points.GetOrAdd(path, p => TimelinePoint.From(new ExplorerData().Read(ReadSave(p), ExplorerSections.None), "")) with { Title = title };
+
+    private SaveFile ReadSave(string path)
     {
-        var info = new FileInfo(path);
-        lock (pointsGate)
-        {
-            if (points.TryGetValue(path, out var known) && known.Length == info.Length && known.Written == info.LastWriteTimeUtc)
-            {
-                return known.Point with { Title = title };
-            }
-        }
-
-        var point = TimelinePoint.From(new ExplorerData().Read(SaveFileReader.ReadSave(path), ExplorerSections.None), title);
-        lock (pointsGate)
-        {
-            points[path] = (info.Length, info.LastWriteTimeUtc, point);
-        }
-
-        return point;
+        using var stream = saves().Open(path);
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        return SaveFileReader.DecodeFile(bytes.ToArray());
     }
 }

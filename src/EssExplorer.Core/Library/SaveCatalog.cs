@@ -8,21 +8,26 @@ public sealed record Character(string Key, string Name, IReadOnlyList<SaveSummar
     public SaveSummary Latest => Saves[0];
 }
 
-/// <summary>A file in the saves folder whose header could not be read.</summary>
+/// <summary>A save whose header could not be read.</summary>
 public sealed record UnreadableSave(string Path, string Error);
 
-/// <summary>The characters found in a saves folder, most recently played first.</summary>
+/// <summary>The characters found in a source of saves, most recently played first.</summary>
 public sealed record SaveCatalog(IReadOnlyList<Character> Characters, IReadOnlyList<UnreadableSave> Unreadable)
 {
     public static readonly SaveCatalog Empty = new([], []);
 
     /// <summary>
-    /// Read the header of every .ess file in <paramref name="folder"/> (not its subfolders) and group
-    /// them by character. A missing folder gives an empty catalog.
+    /// Read the header of every save <paramref name="source"/> lists and group them by character.
+    /// A source with no saves (on the desktop, a missing folder) gives <see cref="Empty"/>.
     /// </summary>
-    public static SaveCatalog Scan(string folder, CancellationToken cancel = default)
+    public static SaveCatalog Scan(ISaveSource source, CancellationToken cancel = default)
     {
-        if (!Directory.Exists(folder))
+        ArgumentNullException.ThrowIfNull(source);
+
+        // The listing is taken first, outside PLINQ, so a failure to list (a network folder gone,
+        // access denied) reaches the caller as itself rather than an AggregateException.
+        var keys = source.List();
+        if (keys.Count == 0)
         {
             return Empty;
         }
@@ -30,13 +35,10 @@ public sealed record SaveCatalog(IReadOnlyList<Character> Characters, IReadOnlyL
         // Headers are read in parallel: each is a small read at the start of a file, so a folder of
         // hundreds of saves is bound by file latency, not CPU. Group and the sort below make the
         // result independent of the order the reads finish in.
-        // The listing is taken first, outside PLINQ, so a failure to list the folder (a network
-        // folder gone, access denied) reaches the caller as itself rather than an AggregateException.
-        var paths = Directory.GetFiles(folder, "*.ess");
-        var results = paths
+        var results = keys
             .AsParallel()
             .WithCancellation(cancel)
-            .Select(ReadOne)
+            .Select(key => ReadOne(source, key))
             .ToList();
         var summaries = results.Select(r => r.Summary).OfType<SaveSummary>().ToList();
         var unreadable = results.Select(r => r.Unreadable).OfType<UnreadableSave>().ToList();
@@ -44,15 +46,16 @@ public sealed record SaveCatalog(IReadOnlyList<Character> Characters, IReadOnlyL
         return new SaveCatalog(Group(summaries), unreadable);
     }
 
-    private static (SaveSummary? Summary, UnreadableSave? Unreadable) ReadOne(string path)
+    private static (SaveSummary? Summary, UnreadableSave? Unreadable) ReadOne(ISaveSource source, string key)
     {
         try
         {
-            return (SaveSummaryReader.Read(path), null);
+            using var stream = source.Open(key);
+            return (SaveSummaryReader.Read(stream, key), null);
         }
         catch (Exception e) when (e is DecodeException or IOException or UnauthorizedAccessException)
         {
-            return (null, new UnreadableSave(path, e.Message));
+            return (null, new UnreadableSave(key, e.Message));
         }
     }
 

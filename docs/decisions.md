@@ -66,18 +66,18 @@ on one thread. Until then, new code must not close the door:
   are the real entry points; the `string path` overloads are desktop conveniences on top.
 - Core stays free of UI and platform calls (no registry, no Steam lookup, no direct folder scans in new
   code); view models stay in the App's shared code, not in the desktop head.
-- Files and folders come through an abstraction: Avalonia's `StorageProvider` / pickers in the UI, and a
-  source of save files (a folder on desktop, picked or dropped files in a browser) rather than
-  `Directory.GetFiles` in new code.
+- Files and folders come through an abstraction: Avalonia's `StorageProvider` / pickers in the UI, and
+  `ISaveSource` (Core) for save files (`FolderSaves` on desktop, picked or dropped files in a browser)
+  rather than `Directory.GetFiles` in new code.
 - Background work must have a single-threaded fallback: no blocking waits on the UI thread, no code that
   needs a second thread to make progress (`Task.Run` is fine; `.Result`, `.Wait()` and locks held across
   awaits are not).
 - Settings storage is pluggable (a JSON file on desktop, browser storage later).
 
-Known places that still assume the desktop, to change when the browser build starts: `SaveCatalog.Scan`
-(folder scan), `GameLocator` (registry and drives; the search itself is in Core behind `IFolderProbe`), `AppSettings` (file in `%APPDATA%`), `RecordCache` and the
-Timeline's value cache (file size and write time as the key), the Map picture (`Bitmap(path)`), and
-"Show in folder".
+Known places that still assume the desktop, to change when the browser build starts: `GameLocator`
+(registry and drives; the search itself is in Core behind `IFolderProbe`), `AppSettings` (file in
+`%APPDATA%`), the Map picture (`Bitmap(path)`), and "Show in folder". The saves list, the record cache
+and the Timeline's value cache go through `ISaveSource` (Dec 2026); a browser build needs its own source.
 
 **A character button and a save strip, not side columns (Dec 2026).** The window is for looking at one
 character. Switching characters is rare, so it sits behind one button; the saves are a horizontal strip,

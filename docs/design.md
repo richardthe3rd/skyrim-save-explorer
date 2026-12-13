@@ -20,7 +20,8 @@ repository ships no name tables.
 ## Save pipeline (Core)
 
 1. `SaveSummaryReader.Read(Stream)` reads the magic, header and screenshot only. `SaveCatalog.Scan`
-   does this for every `.ess` file in parallel (PLINQ). It groups saves by the 8-hex character ID in the
+   does this for every save an `ISaveSource` lists, in parallel (PLINQ); on the desktop the source is
+   `FolderSaves`, the `.ess` files in the saves folder. It groups saves by the 8-hex character ID in the
    file name, or by player name for renamed files, with each character's saves newest first by header
    filetime.
 2. `SaveFileReader.DecodeFile(byte[])` checks the structure: header size, zlib or LZ4 body, plugin
@@ -73,7 +74,7 @@ data table it needs is missing. Trial decoding uses `Try*` methods, not exceptio
   otherwise the character's newest save is shown. Changing the Data folder reloads the save being
   shown, or the one still loading, so its names come from the new folder.
 - Selecting a save runs `LoadAsync`, which asks `SaveLoader`. On a worker it builds the record through
-  `RecordCache` (8 entries, checked against size and write time) and reads that load order's names,
+  `RecordCache` (8 entries, checked against the source's `SaveStamp`: size and write time) and reads that load order's names,
   objectives and markers through `GameNames` (one `PluginCache` per Data folder; the last four load
   orders' names). The UI thread builds `SaveDetailsViewModel`, then reads the previous
   save for Changes. `loadVersion` drops stale results.
