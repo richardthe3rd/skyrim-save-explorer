@@ -21,10 +21,10 @@ Saves folder ──SaveCatalog.Scan──► SaveSummary (header + thumbnail, no
                               CharacterViewModel / SaveViewModel   (picker, save strip)
                                      │ user picks a save
                                      ▼
-.ess ──SaveFileReader──► SaveFile ──SaveDecoder──► Record tree ──ExplorerData──► explorer Record
-                                                                                  │
-                                                                                  ▼
-                                                                   SaveDetailsViewModel (tabs)
+.ess ──SaveFileReader──► SaveFile ──ExplorerData──► ExplorerRecord (typed)
+                                 (SaveDecoder: Record tree)   │
+                                                              ▼
+                                                SaveDetailsViewModel (tabs)
 ```
 
 - **`SaveFileReader`** checks the file structure (magic, header, compression, File Location Table,
@@ -33,11 +33,16 @@ Saves folder ──SaveCatalog.Scan──► SaveSummary (header + thumbnail, no
   `Record` is an ordered string→object dictionary, lists are `List<object?>`, integers `long`,
   floats `double`, form IDs `FormId`, opaque parts `byte[]`. This mirrors the Python dicts so the
   JSON can be compared byte for byte.
-- **`ExplorerData`** turns that into the explorer record (same keys as `explorer_data.py`): names
-  via `IFormNames`, stats, inventory, quests, perks and so on. It uses the lenient player decode, so
-  a save whose inferred player layout fails still produces a record with `player_state_error`.
-- **View models** read the explorer record. They do not touch decoder types, so the explorer record
-  is the contract between Core and App.
+- **`ExplorerData`** decodes what it needs through `SaveDecoder` and builds a typed `ExplorerRecord`:
+  header, stats, inventory, quests, perks and so on, with names via `IFormNames`. It uses the lenient
+  player decode, so a save whose inferred player layout fails still gives a record with
+  `PlayerStateError` set. `ExplorerRecord.ToRecord()` gives the same keys and values as
+  `explorer_data.py`; it is there for `RegressionTests` (and the diagnostics report's walk for names), not
+  for the view models.
+- **View models** read the typed `ExplorerRecord`, which is the contract between Core and App. They do
+  not use the `Record` tree. `SaveLoader` (ViewModels) is the one place in the view-model layer that
+  calls the decoder (`SaveFileReader`, `ExplorerData`); it stays there because it hands out each
+  character's `TimelineViewModel`.
 
 Decoding runs on a worker thread (`Task.Run`); only the latest selection's result is shown
 (`loadVersion` in `MainWindowViewModel`). After a save is shown, the character's previous save is
