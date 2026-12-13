@@ -632,6 +632,7 @@ public class GameDataTests
         {
             { "not a plugin", "GRUP"u8.ToArray().Concat(new byte[40]).ToArray() },
             { "cut short", good[..^5] },
+            { "cut short in a top-level header", [.. good, .. "GRUP"u8, 1, 2, 3, 4] }, // not a clean end of file
             { "bad zlib", compressed },
             { "group smaller than its header", smallGroup },
             { "field past the record", new Plugin().Record("TES4", 0, [.. Encoding.ASCII.GetBytes("MAST"), .. U16(200), 1, 2]).Bytes() },
@@ -651,6 +652,15 @@ public class GameDataTests
         var child = tes4 + 24 + wrld; // the type 1 group's header
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(child + 4), BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(child + 4)) + 100);
         return bytes;
+    }
+
+    [Fact]
+    public void A_four_byte_name_in_a_plugin_without_strings_files_is_text_not_a_string_ID()
+    {
+        // Only a localised plugin holds string IDs; here "Axe" and its zero are the four bytes.
+        var (_, records) = Read(new Plugin().Record("TES4", 0, Header()).Group("WEAP", g => g.Record("WEAP", 1, Named("Axe01", Z("Axe")))).Bytes());
+
+        Assert.Equal(("Axe", 0u), (records.Single().Name, records.Single().StringId));
     }
 
     [Theory]
