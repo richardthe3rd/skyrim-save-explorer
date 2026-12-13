@@ -36,10 +36,35 @@ public class UnresolvedFormsTests
     [InlineData(0xFE0019E6u, "FE:001 ccQDRSSE001-SurvivalMode.esl")]
     [InlineData(0xFF000E3Cu, "FF (created in the save, no plugin)")]
     [InlineData(0x09000001u, "09 (past the end of the plugin list)")]
+    [InlineData(0x06000001u, "06 (past the end of the plugin list)")] // one past the last
+    [InlineData(0xFE002001u, "FE:002 (past the end of the light plugin list)")] // one past the last
     public void The_owner_comes_from_the_load_order_slot(uint formId, string owner)
     {
         // UESP (Save File Format / RefID and Form ID): the top byte is the load order index; FE is a light plugin.
         List<string> plugins = ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm", "ccBGSSSE001-Fish.esm"];
         Assert.Equal(owner, UnresolvedForms.Owner(formId, plugins, ["ccBGSSSE014-SpellPack01.esl", "ccQDRSSE001-SurvivalMode.esl"]));
+    }
+
+    [Fact]
+    public void A_perk_rank_needs_digits_after_r()
+    {
+        var record = new Record { ["perks"] = new List<object?> { "0401CAE1 r2", "0401CAE2 r", "0401CAE3 rx", "0401CAE4 r12" } };
+
+        Assert.Equal([0x0401CAE1u, 0x0401CAE4u], UnresolvedForms.Find(record).Select(f => f.FormId));
+    }
+
+    [Fact]
+    public void Places_are_listed_in_order_and_raw_ID_keys_are_skipped()
+    {
+        var record = new Record
+        {
+            ["zeta"] = "00000A01",
+            ["alpha"] = "00000A01",
+            ["cell"] = "00000A02",
+            ["faction"] = "00000A02",
+            ["flags"] = "00000A02",
+        };
+
+        Assert.Equal([("alpha", 1), ("zeta", 1)], Assert.Single(UnresolvedForms.Find(record)).Places);
     }
 }

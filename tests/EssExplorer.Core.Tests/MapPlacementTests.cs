@@ -80,6 +80,19 @@ public class MapPlacementTests
     }
 
     [Fact]
+    public void A_cleared_location_without_a_record_ID_is_matched_by_name()
+    {
+        var record = With([Marker("00000A01", "Place A", 1, 1), Marker("00000A02", "Place B", 2, 2)], [("00000B01", "Place A")]);
+        record = record with { LocationsCleared = ["Place A", "Place B"] }; // more names than record IDs
+        var placed = new Placed([], new() { [0x00000B01] = 0x00000A01 });
+
+        var markers = MapPlacement.Place(record, placed).ToDictionary(m => m.Id);
+
+        Assert.Equal(("Place A", false), (markers["00000A01"].Cleared, markers["00000A01"].ClearedByName));
+        Assert.Equal(("Place B", true), (markers["00000A02"].Cleared, markers["00000A02"].ClearedByName));
+    }
+
+    [Fact]
     public void Without_the_game_files_cleared_locations_match_by_name_only()
     {
         var record = With([Marker("00000A01", "Place A", 1, 1)], [("00000B01", "Place A")]);

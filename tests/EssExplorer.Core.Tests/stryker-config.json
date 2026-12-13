@@ -2,6 +2,7 @@
   "stryker-config": {
     "project": "EssExplorer.Core.csproj",
     "test-runner": "mtp",
-    "test-case-filter": "FullyQualifiedName!~Corrupted_files_fail_only_with_decode_errors"
+    "test-case-filter": "FullyQualifiedName!~RegressionTests",
+    "coverage-analysis": "perTest"
   }
 }

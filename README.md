@@ -47,12 +47,17 @@ Mutation testing of Core with [Stryker.NET](https://stryker-mutator.io/docs/stry
 
 ```
 dotnet tool install -g dotnet-stryker
-dotnet stryker --mutate "**/Decoding/*.cs"
+dotnet stryker --since:main                    # mutate only what changed since main
+dotnet stryker --mutate "**/GameData/*.cs"     # or one folder
 ```
 
 The config picks Stryker's Microsoft Testing Platform runner: with xUnit v3 the default VSTest runner runs no
 tests, so every mutant "survives". That runner ignores a `Category` filter without saying so, so the config
-leaves out the slow fuzz test by name.
+leaves tests out by name. It runs the unit tests only, without `RegressionTests`, and runs each mutant
+against only the tests that reach it (`coverage-analysis: perTest`). On 13 Dec 2026 that gave 90.2 % for all
+of Core in about 1 h 45 min on four cores. With the regression tests too (the filter set to
+`FullyQualifiedName!~Corrupted_files_fail_only_with_decode_errors`) it gave 91.5 % in about 3 h; their extra
+kills were nearly all in the JSON writer and `ToRecord`, the Python-parity output.
 
 Code coverage, as an indication of what the tests reach (not a target; nothing fails on it). CI puts the
 summary on each run's page and the HTML report in the `coverage-report` artifact; the badge is main's line coverage.

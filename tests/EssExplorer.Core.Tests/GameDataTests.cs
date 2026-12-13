@@ -219,6 +219,52 @@ public class GameDataTests
     }
 
     [Fact]
+    public void A_DLSTRINGS_file_that_cannot_be_read_is_read_and_noted_once()
+    {
+        var plugin = new Plugin().Record("TES4", 0, Header(), flags: 0x1 | 0x80)
+            .Group("QUST", g => g.Record("QUST", 0x00000100, [.. Named("QuestA", U32(1)), .. Objective(10, U32(2)), .. Objective(20, U32(3))]))
+            .Bytes();
+        var reads = 0;
+        var files = new Counting(new()
+        {
+            ["Test.esm"] = plugin,
+            [@"Strings\Test_English.STRINGS"] = Table(false, (1, "Quest A"u8.ToArray())),
+            [@"Strings\Test_English.DLSTRINGS"] = Table(true, (2, "Step A"u8.ToArray()))[..^1], // cut short
+        }, name => reads += name.EndsWith(".DLSTRINGS", StringComparison.Ordinal) ? 1 : 0);
+
+        var names = PluginFormNames.Load(["Test.esm"], [], files);
+
+        Assert.Null(names.Objective(0x00000100, 10));
+        Assert.Null(names.Objective(0x00000100, 20));
+        Assert.Single(names.Problems, p => p.Contains("DLSTRINGS", StringComparison.Ordinal));
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
+    public void A_name_missing_from_a_strings_file_that_was_read_says_which_string()
+    {
+        var plugin = new Plugin().Record("TES4", 0, Header(), flags: 0x1 | 0x80)
+            .Group("MISC", g => g.Record("MISC", 0x00000200, Named("ItemA", U32(9)))).Bytes();
+        var files = new Files(new() { ["Test.esm"] = plugin, [@"Strings\Test_English.STRINGS"] = Table(false, (1, "Other"u8.ToArray())) });
+
+        var names = PluginFormNames.Load(["Test.esm"], [], files);
+
+        Assert.Equal(PluginReadResult.Read, Assert.Single(names.Plugins).Result);
+        Assert.Equal("name string 00000009 is not in its strings file", names.Unnamed(0x00000200)?.Reason);
+    }
+
+    private sealed class Counting(Dictionary<string, byte[]> files, Action<string> opened) : IDataFiles
+    {
+        private readonly Files inner = new(files);
+
+        public Stream? Open(string relativePath)
+        {
+            opened(relativePath);
+            return inner.Open(relativePath);
+        }
+    }
+
+    [Fact]
     public void A_STRINGS_file_that_cannot_be_read_leaves_the_plugin_read_without_names()
     {
         var skyrim = new Plugin().Record("TES4", 0, Header(), flags: 0x1 | 0x80)
@@ -562,6 +608,7 @@ public class GameDataTests
             [("Skyrim.esm", PluginReadResult.Read, 2, 1), ("Loc.esm", PluginReadResult.NoStrings, 1, 0), ("Missing.esp", PluginReadResult.Missing, 0, 0), ("Bad.esp", PluginReadResult.Failed, 0, 0)],
             names.Plugins.Select(p => (p.Name, p.Result, p.Records, p.Named)));
         Assert.Equal([0, 1, 2, 3], names.Plugins.Select(p => p.Index));
+        Assert.Equal([false, true, false, false], names.Plugins.Select(p => p.Localized));
         Assert.Equal(new UnnamedRecord("WEAP", "NoName", "Skyrim.esm", "the record has no name (FULL) field"), names.Unnamed(0x00012EB8));
         Assert.Equal("its strings file is missing or unreadable", names.Unnamed(0x01000801)?.Reason);
         Assert.Null(names.Unnamed(0x00012EB7)); // named
@@ -621,6 +668,33 @@ public class GameDataTests
         Assert.Throws<DecodeException>(() => StringTable.Read(table[..^1], lengthPrefixed: false)); // no terminator
         Assert.Throws<DecodeException>(() => StringTable.Read(table, lengthPrefixed: true)); // length runs past the data
         Assert.Throws<DecodeException>(() => StringTable.Read([.. U32(1000), .. U32(0)], lengthPrefixed: false));
+    }
+
+    // One string: count 1, data size, directory (ID, offset 0), then the string data as given.
+    private static byte[] OneString(byte[] data) => [.. U32(1), .. U32((uint)data.Length), .. U32(5), .. U32(0), .. data];
+
+    [Fact]
+    public void An_empty_string_is_read_in_both_layouts()
+    {
+        Assert.Equal("", StringTable.Read(OneString([0]), lengthPrefixed: false)[5]);
+        Assert.Equal("", StringTable.Read(OneString(U32(0)), lengthPrefixed: true)[5]); // no zero to strip
+        Assert.Equal("ab", StringTable.Read(OneString([.. U32(2), .. "ab"u8]), lengthPrefixed: true)[5]); // nor here
+        Assert.Equal("ab", StringTable.Read(OneString([.. U32(3), .. "ab"u8, 0]), lengthPrefixed: true)[5]);
+    }
+
+    [Fact]
+    public void A_plain_string_without_its_zero_or_past_the_data_is_a_DecodeException()
+    {
+        Assert.Throws<DecodeException>(() => StringTable.Read(OneString("ab"u8.ToArray()), lengthPrefixed: false)); // no zero
+        Assert.Throws<DecodeException>(() => StringTable.Read(OneString([]), lengthPrefixed: false)); // starts at the end of the data
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 1, 0 })] // under 4 bytes left for the length
+    [InlineData(new byte[] { 3, 0, 0, 0, 0x61 })] // the length runs 2 bytes past the data
+    public void A_length_prefixed_string_past_the_data_is_a_DecodeException(byte[] data)
+    {
+        Assert.Throws<DecodeException>(() => StringTable.Read(OneString(data), lengthPrefixed: true));
     }
 
     // A record written by hand, for record headers the Plugin writer will not produce.
