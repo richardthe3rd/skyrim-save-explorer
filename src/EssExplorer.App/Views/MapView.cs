@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using EssExplorer.App.ViewModels;
+using EssExplorer.Core.Explorer;
 
 namespace EssExplorer.App.Views;
 

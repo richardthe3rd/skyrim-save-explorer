@@ -72,7 +72,7 @@ public sealed record TimelinePoint(
             record.GameTime is { } game ? $"{game.Day} {game.Month}" : "",
             values)
         {
-            WorldPosition = MapViewModel.WorldPosition(record),
+            WorldPosition = MapPlacement.WorldPosition(record),
             Statistics = statistics,
         };
     }

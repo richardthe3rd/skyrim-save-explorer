@@ -21,7 +21,7 @@ public sealed partial class BooksViewModel : ObservableObject
         TitleColumn = new SortColumn("Title", false, OnSort);
         FormIdColumn = new SortColumn("Form ID", false, OnSort);
         all = [.. record.BooksRead
-            .Select(b => new BookRow(b.Name, b.SkillBook, b.Id, Formats.HasNoName(b.Name)))
+            .Select(b => new BookRow(b.Name, b.SkillBook, b.Id, ShownNames.HasNoName(b.Name)))
             .OrderBy(b => b.Unnamed).ThenBy(b => b.Title, StringComparer.CurrentCultureIgnoreCase)];
         var skill = all.Count(b => b.SkillBook);
         Summary = $"{all.Count} read, {skill} of them skill books";

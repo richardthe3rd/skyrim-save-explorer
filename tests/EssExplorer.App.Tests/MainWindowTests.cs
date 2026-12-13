@@ -569,7 +569,7 @@ public class MainWindowTests
         var owned = vm.Details!.Inventory.Where(r => r.Owner.Length > 0).ToList();
 
         Assert.NotEmpty(owned);
-        Assert.All(owned, r => Assert.Equal(Formats.IsFormId(r.Owner), r.OwnerUnnamed));
+        Assert.All(owned, r => Assert.Equal(ShownNames.IsFormId(r.Owner), r.OwnerUnnamed));
         Assert.Contains(owned, r => r.OwnerUnnamed);
     }
 
