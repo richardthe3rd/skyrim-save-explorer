@@ -68,153 +68,52 @@ public sealed class ChangesViewModel
         ArgumentNullException.ThrowIfNull(previous);
         var ph = previous.Header;
         var note = $"{previousTitle} was made at {ph.Location}, {Formats.PlayTime(ph.Played, ph.Playtime)} into the game.";
+        var diff = ExplorerDiff.Compare(current, previous);
         return new($"Changes since {previousTitle}", note,
         [
-            new("Character", [.. Character(current, previous)]),
-            PlayerState(current, previous) is { } missing
-                ? new("Perks and spells", [], missing)
-                : new("Perks and spells", [.. Added(current.Player!.Perks, previous.Player!.Perks, "perk"), .. Added(current.Player.Spells, previous.Player.Spells, "spell")]),
-            new("Statistics", [.. Stats(current, previous)]),
-            new("Places and books", [.. Places(current, previous), .. Books(current, previous)]),
-            new("Quests", [.. Quests(current, previous)]) { Inferred = true },
-            new("Ingredient effects learned", [.. Ingredients(current, previous)]),
-            new($"Inventory ({current.Header.Name})", [.. Inventory(current, previous)]),
+            new("Character", [.. Character(diff, current, previous)]),
+            diff.PlayerStateMissing switch
+            {
+                PlayerStateMissing.Current => new("Perks and spells", [], "Not compared: this save's perks and spells could not be read."),
+                PlayerStateMissing.Previous => new("Perks and spells", [], "Not compared: the earlier save's perks and spells could not be read."),
+                _ => new("Perks and spells", [.. diff.NewPerks.Select(s => new ChangeRow(s, "new perk", true)), .. diff.NewSpells.Select(s => new ChangeRow(s, "new spell", true))]),
+            },
+            new("Statistics", [.. diff.Stats.Select(c => new ChangeRow(c.Name, Signed(c.Delta), c.Delta > 0))]),
+            new("Places and books",
+            [
+                .. diff.LocationsCleared.Select(l => new ChangeRow(l, "cleared", true)),
+                .. diff.BooksRead.Select(b => new ChangeRow(b.Name, b.SkillBook ? "skill book read" : "read", null)),
+            ]),
+            new("Quests", [.. diff.Quests.Where(q => Formats.IsNamedQuest(q.Name)).Select(Quest)]) { Inferred = true },
+            new("Ingredient effects learned", [.. diff.IngredientsLearned.Select(i => new ChangeRow(i.Name, string.Join(", ", i.Effects), true))]),
+            new($"Inventory ({current.Header.Name})",
+            [
+                .. diff.Inventory
+                    .OrderBy(c => Formats.HasNoName(c.Name)).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .Select(c => new ChangeRow(c.Name, Signed(c.Delta), c.Delta > 0)),
+            ]),
         ]);
     }
 
-    /// <summary>
-    /// Perks, spells and skills come from the inferred player layout, which some saves fail; the explorer
-    /// record then leaves them out (and says why in PlayerStateError), so comparing would invent changes.
-    /// </summary>
-    private static string? PlayerState(ExplorerRecord current, ExplorerRecord previous) =>
-        current.Player is null ? "Not compared: this save's perks and spells could not be read."
-        : previous.Player is null ? "Not compared: the earlier save's perks and spells could not be read."
-        : null;
-
     private static string Signed(long n) => (n > 0 ? "+" : "") + n.ToString("N0", CultureInfo.CurrentCulture);
 
-    private static IEnumerable<ChangeRow> Character(ExplorerRecord current, ExplorerRecord previous)
+    private static IEnumerable<ChangeRow> Character(ExplorerDiff diff, ExplorerRecord current, ExplorerRecord previous)
     {
-        var h = current.Header;
-        var p = previous.Header;
-        if (h.Level != p.Level)
+        if (diff.Level is { } level)
         {
-            yield return new("Level", $"{p.Level} → {h.Level}", h.Level > p.Level);
+            yield return new("Level", $"{level.Before} → {level.After}", level.After > level.Before);
         }
 
+        var (h, p) = (current.Header, previous.Header);
         yield return new("Time played", $"{Formats.PlayTime(p.Played, p.Playtime)} → {Formats.PlayTime(h.Played, h.Playtime)}", null);
-        if (current.Player is { } now && previous.Player is { } before)
+        foreach (var s in diff.Skills)
         {
-            foreach (var (skill, v) in now.SkillsBase)
-            {
-                if (before.SkillsBase.TryGetValue(skill, out var old) && v != old)
-                {
-                    yield return new(skill, $"{old} → {v}", v > old);
-                }
-            }
+            yield return new(s.Name, $"{s.Before} → {s.After}", s.After > s.Before);
         }
     }
 
-    private static IEnumerable<ChangeRow> Added(IReadOnlyList<string> current, IReadOnlyList<string> previous, string what)
-    {
-        var before = previous.ToHashSet(StringComparer.Ordinal);
-        return current.Where(s => !before.Contains(s)).Select(s => new ChangeRow(s, "new " + what, true));
-    }
-
-    private static IEnumerable<ChangeRow> Stats(ExplorerRecord current, ExplorerRecord previous)
-    {
-        foreach (var key in current.Stats.Keys.Union(previous.Stats.Keys, StringComparer.Ordinal))
-        {
-            var n = current.Stats.GetValueOrDefault(key) - previous.Stats.GetValueOrDefault(key);
-            if (n != 0)
-            {
-                yield return new(key, Signed(n), n > 0);
-            }
-        }
-    }
-
-    private static IEnumerable<ChangeRow> Places(ExplorerRecord current, ExplorerRecord previous)
-    {
-        var before = previous.LocationsCleared.ToHashSet(StringComparer.Ordinal);
-        return current.LocationsCleared.Where(l => !before.Contains(l)).Select(l => new ChangeRow(l, "cleared", true));
-    }
-
-    private static IEnumerable<ChangeRow> Books(ExplorerRecord current, ExplorerRecord previous)
-    {
-        var before = previous.BooksRead.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
-        return current.BooksRead
-            .Where(b => !before.Contains(b.Id))
-            .Select(b => new ChangeRow(b.Name, b.SkillBook ? "skill book read" : "read", null));
-    }
-
-    private static IEnumerable<ChangeRow> Quests(ExplorerRecord current, ExplorerRecord previous)
-    {
-        var before = previous.Quests.ToDictionary(q => q.Id, StringComparer.Ordinal);
-        foreach (var q in current.Quests)
-        {
-            if (!Formats.IsNamedQuest(q.Name))
-            {
-                continue;
-            }
-
-            if (!before.TryGetValue(q.Id, out var o))
-            {
-                if (q.StageMax is { } s)
-                {
-                    yield return new(q.Name, $"started, stage {s}", null);
-                }
-
-                continue;
-            }
-
-            if (o.State != q.State)
-            {
-                yield return new(q.Name, $"{o.State} → {q.State}", q.State == "completed" ? true : null);
-            }
-            else if (o.StageMax != q.StageMax)
-            {
-                yield return new(q.Name, $"stage {o.StageMax?.ToString(CultureInfo.CurrentCulture) ?? "–"} → {q.StageMax}", null);
-            }
-        }
-    }
-
-    private static IEnumerable<ChangeRow> Ingredients(ExplorerRecord current, ExplorerRecord previous)
-    {
-        var before = previous.IngredientsKnown.ToDictionary(i => i.Id, i => i.Mask, StringComparer.Ordinal);
-        foreach (var i in current.IngredientsKnown)
-        {
-            var old = before.GetValueOrDefault(i.Id);
-            var learned = i.Effects
-                .Where((e, k) => e.Known && (old >> k & 1) == 0)
-                .Select(e => e.Name)
-                .ToList();
-            if (learned.Count > 0)
-            {
-                yield return new(i.Name, string.Join(", ", learned), true);
-            }
-        }
-    }
-
-    private static IEnumerable<ChangeRow> Inventory(ExplorerRecord current, ExplorerRecord previous)
-    {
-        static Dictionary<string, (string Item, long Count)> Totals(ExplorerRecord r)
-        {
-            var totals = new Dictionary<string, (string Item, long Count)>(StringComparer.Ordinal);
-            foreach (var x in r.Inventory.Where(x => x.Count > 0))
-            {
-                totals[x.Id] = (x.Item, totals.GetValueOrDefault(x.Id).Count + x.Count);
-            }
-
-            return totals;
-        }
-
-        var now = Totals(current);
-        var before = Totals(previous);
-        return now.Keys.Union(before.Keys, StringComparer.Ordinal)
-            .Select(id => (Item: now.TryGetValue(id, out var a) ? a.Item : before[id].Item,
-                           Delta: now.GetValueOrDefault(id).Count - before.GetValueOrDefault(id).Count))
-            .Where(x => x.Delta != 0)
-            .OrderBy(x => Formats.HasNoName(x.Item)).ThenBy(x => x.Item, StringComparer.CurrentCultureIgnoreCase)
-            .Select(x => new ChangeRow(x.Item, Signed(x.Delta), x.Delta > 0));
-    }
+    private static ChangeRow Quest(QuestChange q) =>
+        q.Started ? new(q.Name, $"started, stage {q.Stage}", null)
+        : q.StateBefore != q.State ? new(q.Name, $"{q.StateBefore} → {q.State}", q.State == "completed" ? true : null)
+        : new(q.Name, $"stage {q.StageBefore?.ToString(CultureInfo.CurrentCulture) ?? "–"} → {q.Stage}", null);
 }

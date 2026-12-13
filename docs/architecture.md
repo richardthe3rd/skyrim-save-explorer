@@ -41,7 +41,7 @@ Saves folder ──SaveCatalog.Scan──► SaveSummary (header + thumbnail, no
 
 Decoding runs on a worker thread (`Task.Run`); only the latest selection's result is shown
 (`loadVersion` in `MainWindowViewModel`). After a save is shown, the character's previous save is
-read for the Changes tab. `RecordCache` keeps the last eight explorer records (checked against the
+read for the Changes tab, which shows `ExplorerDiff.Compare` (Core) of the two explorer records. `RecordCache` keeps the last eight explorer records (checked against the
 file's size and write time), so stepping back through saves decodes each file once.
 The Timeline tab reads every save of the
 character when first shown (oldest first, in the background) and keeps one small set of values per
