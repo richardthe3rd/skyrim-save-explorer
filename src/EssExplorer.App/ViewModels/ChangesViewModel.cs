@@ -84,12 +84,12 @@ public sealed class ChangesViewModel
                 .. diff.LocationsCleared.Select(l => new ChangeRow(l, "cleared", true)),
                 .. diff.BooksRead.Select(b => new ChangeRow(b.Name, b.SkillBook ? "skill book read" : "read", null)),
             ]),
-            new("Quests", [.. diff.Quests.Where(q => Formats.IsNamedQuest(q.Name)).Select(Quest)]) { Inferred = true },
+            new("Quests", [.. diff.Quests.Where(q => ShownNames.IsPlayerFacingQuest(q.Name)).Select(Quest)]) { Inferred = true },
             new("Ingredient effects learned", [.. diff.IngredientsLearned.Select(i => new ChangeRow(i.Name, string.Join(", ", i.Effects), true))]),
             new($"Inventory ({current.Header.Name})",
             [
                 .. diff.Inventory
-                    .OrderBy(c => Formats.HasNoName(c.Name)).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .OrderBy(c => ShownNames.HasNoName(c.Name)).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
                     .Select(c => new ChangeRow(c.Name, Signed(c.Delta), c.Delta > 0)),
             ]),
         ]);

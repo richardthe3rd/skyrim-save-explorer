@@ -1,10 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EssExplorer.Core.Explorer;
-using EssExplorer.Core.GameData;
 
 namespace EssExplorer.App.ViewModels;
 
@@ -42,7 +40,7 @@ public sealed record ChipGroup(IReadOnlyList<Chip> Named, IReadOnlyList<Chip> Un
 {
     public static ChipGroup From(IEnumerable<string>? list)
     {
-        var chips = (list ?? []).Select(s => new Chip(s, Formats.HasNoName(s))).ToList();
+        var chips = (list ?? []).Select(s => new Chip(s, ShownNames.HasNoName(s))).ToList();
         return new ChipGroup([.. chips.Where(c => !c.Unnamed)], [.. chips.Where(c => c.Unnamed)]);
     }
 
@@ -58,7 +56,7 @@ public sealed record SkillRow(string Name, long Base, string Text);
 public sealed record InventoryRow(string Item, long Count, bool Worn, string Owner, string FormId, bool Unnamed)
 {
     /// <summary>The owner is a form ID with no name: shown like other unnamed IDs.</summary>
-    public bool OwnerUnnamed => Formats.HasNoName(Owner);
+    public bool OwnerUnnamed => ShownNames.HasNoName(Owner);
 
     /// <summary>The game's inventory group, base value and weight of one item; null if the game's files were not read for it.</summary>
     public ItemInfo? Info { get; init; }
@@ -463,7 +461,7 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         var owner = SelectedOwner?.Key ?? PlayerKey;
         var list = owner == PlayerKey ? record.Inventory : record.FollowerQuestActors.GetValueOrDefault(owner);
         var stacks = (list ?? [])
-            .Select(x => new InventoryRow(x.Item, x.Count, x.Worn, x.OwnerName ?? "", x.Id, Formats.HasNoName(x.Item)) { Info = ItemOf(x.Id) })
+            .Select(x => new InventoryRow(x.Item, x.Count, x.Worn, x.OwnerName ?? "", x.Id, ShownNames.HasNoName(x.Item)) { Info = ItemOf(x.Id) })
             .Where(x => x.Count > 0)
             .ToList();
         var q = InventorySearch.Trim();
@@ -506,7 +504,7 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         foreach (var q in quests)
         {
             var flags = int.Parse(q.Flags, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            var journal = Formats.IsNamedQuest(q.Name) && (q.State == "completed" || (q.State == "running" && (flags & 0x2000) != 0));
+            var journal = ShownNames.IsPlayerFacingQuest(q.Name) && (q.State == "completed" || (q.State == "running" && (flags & 0x2000) != 0));
             yield return new QuestRow(
                 q.Name,
                 q.State,
@@ -540,7 +538,7 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
         QuestsEmpty = rows.Count > 0 ? null
             : q.Length > 0 ? EmptyState.NoMatch(q)
             : allQuests.Count == 0 ? new EmptyState("No quests", "The save holds no quest records.")
-            : filter == 0 && !allQuests.Any(x => Formats.IsNamedQuest(x.Name))
+            : filter == 0 && !allQuests.Any(x => ShownNames.IsPlayerFacingQuest(x.Name))
                 ? new EmptyState("The journal needs quest names", "The journal lists quests by their names, which come from the game's Data folder. Without it, every quest record is still in the save, shown by form ID.")
                 : new EmptyState("No quests here", $"No quest in the save is {(filter == 1 ? "running" : filter == 2 ? "completed" : "in the journal")}.");
         OnPropertyChanged(nameof(CanShowAllQuests));
@@ -569,18 +567,8 @@ public sealed partial class SaveDetailsViewModel : ObservableObject
 }
 
 /// <summary>Display formats shared by the views.</summary>
-public static partial class Formats
+public static class Formats
 {
-    // 8 hex digits, perhaps with a perk's rank after it ("0401CAEA r2"), as UnresolvedForms reads them.
-    [GeneratedRegex(@"^[0-9A-F]{8}( r\d+)?$", RegexOptions.CultureInvariant)]
-    private static partial Regex FormIdPattern();
-
-    [GeneratedRegex(@"\s", RegexOptions.CultureInvariant)]
-    private static partial Regex Whitespace();
-
-    [GeneratedRegex(@"^(dun|DLC|MS\d|MG\d|DA\d|Dialogue|WI|CW|BYOH|Tutorial|Patch|Achievements|Freeform)", RegexOptions.CultureInvariant)]
-    private static partial Regex InternalQuestPrefix();
-
     /// <summary>What an outlined 8-digit entry means, for the (i) notes.</summary>
     public static string UnnamedHelp =>
         "Outlined entries have no name: an 8-digit form ID that no table or plugin names (the first two digits are " +
@@ -598,21 +586,6 @@ public static partial class Formats
             target.Add(item);
         }
     }
-
-    /// <summary>A name that is still a bare form ID (the game's files give it no name), perhaps with a perk's rank.</summary>
-    public static bool IsFormId(string s) => FormIdPattern().IsMatch(s);
-
-    /// <summary>
-    /// No real name: a bare form ID, or a record's editor ID shown in its place (the record has no
-    /// name in the game's files). Both are shown outlined and after the named entries.
-    /// </summary>
-    public static bool HasNoName(string s) => IsFormId(s) || IsEditorId(s);
-
-    /// <summary>A record's editor ID shown because it has no name (see <see cref="PluginFormNames.IsEditorIdName"/>).</summary>
-    public static bool IsEditorId(string s) => PluginFormNames.IsEditorIdName(s);
-
-    /// <summary>The explorer's heuristic for quests a player would recognise: a spaced name, not an editor ID.</summary>
-    public static bool IsNamedQuest(string s) => !IsEditorId(s) && Whitespace().IsMatch(s) && !InternalQuestPrefix().IsMatch(s);
 
     /// <summary>A player-made item's effect as "Resist Fire 13 for 60 s" (no duration when it is 0).</summary>
     public static string Effect(MadeEffect effect)

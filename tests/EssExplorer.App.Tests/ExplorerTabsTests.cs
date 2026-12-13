@@ -137,15 +137,4 @@ public class ExplorerTabsTests
     [InlineData("garbled", "garbled")]
     public void Play_time_shows_hours_and_minutes(string header, string shown) =>
         Assert.Equal(shown, Formats.PlayTime(PlayTime.Parse(header), header));
-
-    [Theory]
-    [InlineData("ModPerk (editor ID)", true)]
-    [InlineData("ModPerk (editor ID) r2", true)] // a ranked perk shown by its editor ID
-    [InlineData("0A000D62", true)]
-    [InlineData("0401CAEA r2", true)] // a ranked perk with no name
-    [InlineData("Player-made potion: Restore Health 20, ModEffect (editor ID)", false)] // a label, not an unnamed record
-    [InlineData("Augmented Flames r2", false)]
-    [InlineData("Iron Sword", false)]
-    public void Entries_without_a_name_are_marked(string shown, bool unnamed) =>
-        Assert.Equal(unnamed, Formats.HasNoName(shown));
 }

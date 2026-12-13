@@ -117,7 +117,7 @@ public sealed partial class AlchemyViewModel : ObservableObject
                 held.TryGetValue(i.Id, out var n) ? Formats.Number(n) : "",
                 [.. i.Effects.Select(e => new EffectChip(e.Name, e.Known, e.Name == effect))],
                 i.Id,
-                Formats.HasNoName(i.Name)))
+                ShownNames.HasNoName(i.Name)))
             .OrderBy(r => r.Unnamed).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         Formats.Replace(Rows, rows);
