@@ -191,6 +191,28 @@ public class GameNamesTests
     }
 
     [Fact]
+    public void The_load_orders_used_last_are_kept()
+    {
+        using var data = new TempDir();
+        File.WriteAllBytes(data.File("Skyrim.esm"), Plugin(0x0000000F, "MISC", "Item A"));
+        var names = new GameNames(() => data.Path);
+        string[] Order(int i) => ["Skyrim.esm", $"Mod{i}.esp"];
+
+        var first = names.Game(Order(0), []);
+        var second = names.Game(Order(1), []);
+        for (var i = 2; i < GameNames.LoadOrdersKept; i++)
+        {
+            names.Game(Order(i), []);
+        }
+
+        Assert.Same(first, names.Game(Order(0), [])); // used again: now the most recent
+        names.Game(Order(GameNames.LoadOrdersKept), []); // one more than are kept: the least recent goes
+
+        Assert.Same(first, names.Game(Order(0), []));
+        Assert.NotSame(second, names.Game(Order(1), []));
+    }
+
+    [Fact]
     public void The_test_saves_load_order_starts_with_the_game()
     {
 
