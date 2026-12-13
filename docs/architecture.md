@@ -94,7 +94,7 @@ a plugin was added share one read of Skyrim.esm; it keeps the last four load ord
 `LayeredFormNames`: a record the plugins hold without a name
 (no FULL) is shown by its editor ID, marked "(editor ID)". Without a Data folder nothing is named. The same plugins give ingredient effects (`IIngredientEffects`). The Quests tab gets the same
 plugins' objective text; without it an objective is shown by its number. The Map tab places the
-markers the save holds no position for where the plugins put them, in Tamriel only, and says so. Choosing another Data folder
+markers the save holds no position for where the plugins put them, in Tamriel only, and says so (`MapPlacement`, Core, which also matches cleared locations to markers). Choosing another Data folder
 clears it and the record caches.
 
 The Data folder is found as follows:
