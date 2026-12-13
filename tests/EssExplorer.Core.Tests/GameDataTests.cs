@@ -668,6 +668,11 @@ public class GameDataTests
         Assert.Throws<DecodeException>(() => StringTable.Read(table[..^1], lengthPrefixed: false)); // no terminator
         Assert.Throws<DecodeException>(() => StringTable.Read(table, lengthPrefixed: true)); // length runs past the data
         Assert.Throws<DecodeException>(() => StringTable.Read([.. U32(1000), .. U32(0)], lengthPrefixed: false));
+
+        // An entry whose offset is past the end of the string data, not just at it.
+        byte[] past = [.. U32(1), .. U32(1), .. U32(5), .. U32(10), 0];
+        Assert.Throws<DecodeException>(() => StringTable.Read(past, lengthPrefixed: false));
+        Assert.Throws<DecodeException>(() => StringTable.Read(past, lengthPrefixed: true));
     }
 
     // One string: count 1, data size, directory (ID, offset 0), then the string data as given.

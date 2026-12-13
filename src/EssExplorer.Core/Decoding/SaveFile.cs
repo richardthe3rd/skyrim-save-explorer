@@ -352,11 +352,6 @@ public static class SaveFileReader
                 CultureInfo.InvariantCulture, $"header is {r.Pos - headerStart} bytes, headerSize says {headerSize}"));
         }
 
-        if (header.Version != HeaderVersionSe)
-        {
-            throw new DecodeException(UnsupportedVersion(header.Version));
-        }
-
         return header;
     }
 
