@@ -253,6 +253,8 @@ public class ArchiveTests
         BinaryPrimitives.WriteUInt32LittleEndian(pastEnd.AsSpan(36 + 24 + 1 + 8 + 8 + 4), 0x00FFFFFF); // file offset
         var lying = good.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(lying.AsSpan(good.Length - HelloFrame.Length - 4), 1 << 30); // original size
+        var magic = good.ToArray();
+        magic[2] = (byte)'B'; // "BSB\0", the rest well formed
         var folderOffset = good.ToArray();
         folderOffset[8] = 40;
         var fileCount = good.ToArray();
@@ -278,7 +280,9 @@ public class ArchiveTests
             { "directory cut short", good[..50] },
             { "damaged LZ4", badFrame },
             { "file past the end", pastEnd },
-            { "huge original size", lying },
+            { "huge original size (LZ4)", lying },
+            { "original size past the limit (zlib)", Archive(104, 0x1 | 0x2 | 0x4, new Entry("strings", "a.strings", [.. U32(uint.MaxValue), 0x78, 0x9C, 0x03, 0x00])) },
+            { "wrong magic", magic },
             { "Xbox 360", Archive(105, 0x3 | 0x40, new Entry("a", "b", [1])) },
         };
     }
@@ -384,6 +388,18 @@ public class ArchiveTests
             { "file data cut short", good[..^3] },
             { "a directory larger than any archive", huge },
         };
+    }
+
+    [Fact]
+    public void A_file_larger_than_the_limit_is_refused_before_it_is_read_from_a_stream_that_cannot_seek()
+    {
+        // With no length to check against, only the size limit stops a 1 GB read of a file that is not there.
+        var bytes = Archive(105, 0x1 | 0x2, new Entry("strings", "a.strings", "abc"u8.ToArray()));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(36 + 24 + 1 + 8 + 8), 0x3FFFFFFF); // file size
+        var archive = BsaArchive.Read(() => new ForwardOnly(bytes));
+
+        var e = Assert.Throws<DecodeException>(() => archive.Open(@"strings\a.strings"));
+        Assert.Contains("runs past the archive", e.Message, StringComparison.Ordinal);
     }
 
     [Theory]

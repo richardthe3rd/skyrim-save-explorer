@@ -224,11 +224,13 @@ public class SaveFileTests
         Fails(() => SaveSummaryReader.Read(new MemoryStream(blob[..20])), "file ends after 3 of");
     }
 
-    [Fact]
-    public void Summary_of_an_absurd_header_size_reports_what_the_full_reader_finds()
+    [Theory]
+    [InlineData(64u * 1024 + 1)]
+    [InlineData(0x80000000u)] // past int.MaxValue: must not reach a buffer of that size
+    public void Summary_of_an_absurd_header_size_reports_what_the_full_reader_finds(uint headerSize)
     {
         var blob = Build();
-        U32(64 * 1024 + 1).CopyTo(blob, HeaderSizeOffset);
+        U32(headerSize).CopyTo(blob, HeaderSizeOffset);
         Assert.Throws<DecodeException>(() => SaveSummaryReader.Read(new MemoryStream(blob)));
     }
 }
