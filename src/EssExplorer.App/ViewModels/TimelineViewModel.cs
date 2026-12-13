@@ -34,35 +34,7 @@ public sealed record TimelinePoint(
     {
         ArgumentNullException.ThrowIfNull(record);
         var h = record.Header;
-        var values = new Dictionary<string, double>(StringComparer.Ordinal) { ["Level"] = h.Level };
-        values["Gold carried"] = record.Inventory.Where(x => x.Id == "0000000F").Sum(x => x.Count);
-        if (record.Player is { } player)
-        {
-            foreach (var (name, v) in player.AttributesMaximum)
-            {
-                values[$"{name} maximum"] = v;
-            }
-        }
-
-        values["Ingredient effects known"] = record.IngredientsKnown.Sum(i => i.Effects.Count(e => e.Known));
-        values["Books read (records)"] = record.BooksRead.Count;
-        if (record.Player is { } p)
-        {
-            foreach (var (name, v) in p.SkillsBase)
-            {
-                values[name] = v;
-            }
-        }
-
-        var statistics = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (name, v) in record.Stats)
-        {
-            if (values.TryAdd(name, v))
-            {
-                statistics.Add(name);
-            }
-        }
-
+        var (values, statistics) = TimelineValues.From(record);
         return new TimelinePoint(
             title,
             h.Played?.TotalHours ?? 0,
